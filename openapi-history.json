@@ -1,0 +1,895 @@
+{
+  "version": 1,
+  "specPath": "openapi.yaml",
+  "note": "Append-only OpenAPI history. Each commit that changes openapi.yaml is recorded here by scripts/record-openapi-history.mjs.",
+  "commits": [
+    {
+      "hash": "a7a1aee9a59a09f4f5cd9eab0a2d72a29792b941",
+      "shortHash": "a7a1aee",
+      "author": "Aleksey",
+      "email": "kihibu@mail.ru",
+      "date": "2026-11-30T23:54:44+02:00",
+      "subject": "init commit",
+      "additions": 3180,
+      "deletions": 0,
+      "diff": "diff --git a/openapi.yaml b/openapi.yaml\nnew file mode 100644\nindex 0000000..ad88ed5\n--- /dev/null\n+++ b/openapi.yaml\n@@ -0,0 +1,3180 @@\n+openapi: 3.0.3\n+info:\n+  title: Kids\n+  version: 1.0.0\n+  description: |\n+    Постраничный вывод. Методы, возвращающие списки, принимают параметры\n+    `page` — номер страницы, начиная с 1 (по умолчанию 1), и `perPage` —\n+    размер страницы от 5 до 25 (по умолчанию 20). Значение вне допустимого\n+    диапазона — ошибка `invalidArgument`. Ответ содержит `items`,\n+    `currentPage`, `perPage` и `total` — общее число элементов (может быть\n+    `0`). `items` пуст, если элементов нет или `page` больше номера\n+    последней страницы. Порядок элементов указан в описании каждого\n+    метода и одинаков для всех страниц.\n+\n+    Идентификаторы. Все идентификаторы (`id`, `bookId`, `authorId`, `tagId`\n+    и остальные поля `*Id`) — целые числа. Идентификатор уникален в своей\n+    коллекции, не меняется и не используется повторно. Если объект удалён,\n+    карточки и уведомления, которые на него указывают, сохраняют его\n+    идентификатор и слаг (например, `bookId` и `bookSlug`).\n+\n+    Маски полей. Параметр `fieldMask` задаёт, какие поля вернуть в ответе.\n+    Он нужен, когда клиенту нужна только часть ресурса: сервер включает\n+    названные поля и опускает остальные. Каждый элемент — имя поля\n+    верхнего уровня в camelCase (`nickname`, `title`). Параметр повторяется\n+    по одному полю на значение. Путь внутрь поля (`authors.displayName`,\n+    `roles.name`) не принимается. Без маски метод возвращает все поля.\n+    Идентификатор ресурса возвращается всегда, даже если его нет в маске:\n+    `id` у пользователя, `bookId` у книги. Неизвестное имя и вложенный путь —\n+    ошибка `invalidArgument` для `fieldMask`.\n+\n+    `GET /user?fieldMask=nickname&fieldMask=balance` возвращает `id`, ник\n+    и баланс. `GET /user?fieldMask=email&fieldMask=roles` возвращает `id`,\n+    адрес почты и список ролей целиком.\n+    `GET /books/501?fieldMask=title&fieldMask=authors` возвращает `bookId`,\n+    название и авторов целиком.\n+\n+    Совместимость. Это версия 1. Новые необязательные поля, методы и типы\n+    уведомлений добавляются в эту же версию, поэтому незнакомые поля\n+    и значения `type` клиент должен игнорировать.\n+\n+servers:\n+  - url: https://api.kids/v1\n+security:\n+  - bearerAuth: []\n+    deviceId: []\n+    appVersion: []\n+    appPlatform: []\n+    signature: []\n+tags:\n+  - name: Home\n+    description: Методы для загрузки главного экрана.\n+  - name: Books\n+    description: Книги.\n+  - name: User\n+    description: Учётная запись пользователя.\n+  - name: Notifications\n+    description: Уведомления авторизованного пользователя и счётчики непрочитанных.\n+\n+paths:\n+  /popular-tags:\n+    get:\n+      tags: [Home]\n+      operationId: ListPopularTags\n+      summary: Список популярных тегов\n+      description: |\n+        Возвращает популярные теги для карусели чипов на главном экране\n+        в порядке их показа.\n+\n+        Популярные теги — подмножество каталога, который возвращает\n+        `ListTags`; `tagId` в обоих методах совпадают.\n+      parameters:\n+        - $ref: \"#/components/parameters/Page\"\n+        - $ref: \"#/components/parameters/PerPage\"\n+      responses:\n+        \"200\":\n+          description: Популярные теги для главного экрана.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/ListPopularTagsResponse\"\n+              example:\n+                currentPage: 1\n+                perPage: 20\n+                total: 8\n+                items:\n+                  - tagId: 11\n+                    displayName: Сказки\n+                  - tagId: 12\n+                    displayName: На ночь\n+                  - tagId: 13\n+                    displayName: Аудио\n+                  - tagId: 14\n+                    displayName: На 5 минут\n+                  - tagId: 15\n+                    displayName: Учимся и узнаём\n+                  - tagId: 16\n+                    displayName: Приключения\n+                  - tagId: 17\n+                    displayName: Стихи\n+                  - tagId: 18\n+                    displayName: Для малышей\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+  /tags:\n+    get:\n+      tags: [Home]\n+      operationId: ListTags\n+      summary: Список тегов\n+      description: |\n+        Возвращает каталог всех тегов в порядке возрастания `tagId`.\n+      parameters:\n+        - $ref: \"#/components/parameters/Page\"\n+        - $ref: \"#/components/parameters/PerPage\"\n+      responses:\n+        \"200\":\n+          description: Страница тегов.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/ListTagsResponse\"\n+              example:\n+                currentPage: 1\n+                perPage: 20\n+                total: 8\n+                items:\n+                  - tagId: 11\n+                    displayName: Сказки\n+                  - tagId: 12\n+                    displayName: На ночь\n+                  - tagId: 13\n+                    displayName: Аудио\n+                  - tagId: 14\n+                    displayName: На 5 минут\n+                  - tagId: 15\n+                    displayName: Учимся и узнаём\n+                  - tagId: 16\n+                    displayName: Приключения\n+                  - tagId: 17\n+                    displayName: Стихи\n+                  - tagId: 18\n+                    displayName: Для малышей\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+  /reading-progress:\n+    get:\n+      tags: [Home]\n+      operationId: ListReadingProgress\n+      summary: История чтения\n+      description: |\n+        Возвращает книги, которые текущий пользователь недавно читал или\n+        слушал, вместе с позицией, на которой он остановился. Сортировка —\n+        по убыванию времени последнего чтения или прослушивания.\n+      parameters:\n+        - $ref: \"#/components/parameters/Page\"\n+        - $ref: \"#/components/parameters/PerPage\"\n+      responses:\n+        \"200\":\n+          description: История чтения текущего пользователя.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/ListReadingProgressResponse\"\n+              example:\n+                currentPage: 1\n+                perPage: 20\n+                total: 2\n+                items:\n+                  - bookId: 501\n+                    title: Конек-горбунок\n+                    coverImageUrl: https://cdn.litmarket.kids/covers/konek.jpg\n+                    previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/konek.jpg\n+                    format: text\n+                    displayCurrentPage: 24\n+                    displayPageCount: 48\n+                    progressPercent: 50\n+                    lastReadAt: \"2026-11-28T19:40:00Z\"\n+                  - bookId: 505\n+                    title: Моя чудная бабушка\n+                    coverImageUrl: https://cdn.litmarket.kids/covers/grandma.jpg\n+                    previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/grandma.jpg\n+                    format: audio\n+                    positionSeconds: 1260\n+                    durationSeconds: 3600\n+                    progressPercent: 35\n+                    lastReadAt: \"2026-11-26T08:15:00Z\"\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+  /slider:\n+    get:\n+      tags: [Home]\n+      operationId: GetSlider\n+      summary: Получить карусель книг\n+      description: |\n+        Параметр `type` выбирает карусель: `topFree`, `recommended` или\n+        `topNew`.\n+\n+        Если `type` не передан или имеет недопустимое значение, сервер\n+        возвращает ошибку `invalidArgument` для `type`.\n+      parameters:\n+        - $ref: \"#/components/parameters/SliderType\"\n+        - $ref: \"#/components/parameters/Page\"\n+        - $ref: \"#/components/parameters/PerPage\"\n+      responses:\n+        \"200\":\n+          description: Страница запрошенной карусели книг.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/GetSliderResponse\"\n+              examples:\n+                topFree:\n+                  summary: Бесплатные книги\n+                  value:\n+                    currentPage: 1\n+                    perPage: 20\n+                    total: 1\n+                    items:\n+                      - bookId: 505\n+                        title: Моя чудная бабушка\n+                        coverImageUrl: https://cdn.litmarket.kids/covers/grandma.jpg\n+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/grandma.jpg\n+                        authors:\n+                          - authorId: 31\n+                            displayName: Станислав Секретов\n+                        textEdition:\n+                          price: 149\n+                        audioEdition:\n+                          price: 100\n+                recommended:\n+                  summary: Рекомендации\n+                  value:\n+                    currentPage: 1\n+                    perPage: 20\n+                    total: 2\n+                    items:\n+                      - bookId: 505\n+                        title: Моя чудная бабушка\n+                        coverImageUrl: https://cdn.litmarket.kids/covers/grandma.jpg\n+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/grandma.jpg\n+                        authors:\n+                          - authorId: 31\n+                            displayName: Станислав Секретов\n+                        textEdition:\n+                          price: 149\n+                        audioEdition:\n+                          price: 100\n+                      - bookId: 506\n+                        title: Уна\n+                        coverImageUrl: https://cdn.litmarket.kids/covers/una.jpg\n+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/una.jpg\n+                        authors:\n+                          - authorId: 32\n+                            displayName: Юлия Симбирская\n+                        textEdition:\n+                          price: 149\n+                        audioEdition:\n+                          price: 100\n+                topNew:\n+                  summary: Новые книги\n+                  value:\n+                    currentPage: 1\n+                    perPage: 20\n+                    total: 3\n+                    items:\n+                      - bookId: 502\n+                        title: Моя чудная бабушка\n+                        coverImageUrl: https://cdn.litmarket.kids/covers/new-left.jpg\n+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/new-left.jpg\n+                        authors:\n+                          - authorId: 31\n+                            displayName: Станислав Секретов\n+                        textEdition:\n+                          price: 149\n+                        audioEdition:\n+                          price: 100\n+                      - bookId: 503\n+                        title: Уна\n+                        coverImageUrl: https://cdn.litmarket.kids/covers/new-center.jpg\n+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/new-center.jpg\n+                        authors:\n+                          - authorId: 32\n+                            displayName: Юлия Симбирская\n+                        textEdition:\n+                          price: 149\n+                        audioEdition:\n+                          price: 100\n+                      - bookId: 504\n+                        title: Конек-горбунок\n+                        coverImageUrl: https://cdn.litmarket.kids/covers/new-right.jpg\n+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/new-right.jpg\n+                        authors:\n+                          - authorId: 32\n+                            displayName: Юлия Симбирская\n+                        textEdition:\n+                          price: 149\n+                        audioEdition:\n+                          price: 100\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+  /topics:\n+    get:\n+      tags: [Home]\n+      operationId: ListTopics\n+      summary: Список тем\n+      description: |\n+        Возвращает карточки тем для карусели на главном экране.\n+        Сортировка — по убыванию `bookCount`, при одинаковом числе книг —\n+        по возрастанию `topicId`.\n+      parameters:\n+        - $ref: \"#/components/parameters/Page\"\n+        - $ref: \"#/components/parameters/PerPage\"\n+      responses:\n+        \"200\":\n+          description: Карточки тем для главного экрана.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/ListTopicsResponse\"\n+              example:\n+                currentPage: 1\n+                perPage: 20\n+                total: 6\n+                items:\n+                  - topicId: 11\n+                    displayName: Сказки\n+                    bookCount: 9320\n+                    imageUrl: https://cdn.litmarket.kids/topics/tales.jpg\n+                  - topicId: 20\n+                    displayName: Рассказы\n+                    bookCount: 8020\n+                    imageUrl: https://cdn.litmarket.kids/topics/stories.jpg\n+                  - topicId: 22\n+                    displayName: Волшебство и магия\n+                    bookCount: 4520\n+                    imageUrl: https://cdn.litmarket.kids/topics/magic.jpg\n+                  - topicId: 17\n+                    displayName: Стихи\n+                    bookCount: 1320\n+                    imageUrl: https://cdn.litmarket.kids/topics/verse.jpg\n+                  - topicId: 21\n+                    displayName: Природа\n+                    bookCount: 520\n+                    imageUrl: https://cdn.litmarket.kids/topics/nature.jpg\n+                  - topicId: 19\n+                    displayName: Дружба\n+                    bookCount: 320\n+                    imageUrl: https://cdn.litmarket.kids/topics/friendship.jpg\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+  /cycles/home-list:\n+    get:\n+      tags: [Home]\n+      operationId: GetCyclesHomeList\n+      summary: Список циклов на главном экране\n+      description: |\n+        Возвращает карточки циклов для списка на главном экране\n+        в порядке их показа. `cycleAuthor` отсутствует, если у\n+        цикла нет автора.\n+      parameters:\n+        - $ref: \"#/components/parameters/Page\"\n+        - $ref: \"#/components/parameters/PerPage\"\n+      responses:\n+        \"200\":\n+          description: Карточки циклов для главного экрана.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/GetCyclesHomeListResponse\"\n+              example:\n+                currentPage: 1\n+                perPage: 20\n+                total: 2\n+                items:\n+                  - cycleId: 41\n+                    title: Новое простоквашино\n+                    coverImageUrl: https://cdn.litmarket.kids/covers/prostokvashino.jpg\n+                    previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/prostokvashino.jpg\n+                    minimumAgeYears: 3\n+                    maximumAgeYears: 5\n+                    topics:\n+                      - topicId: 16\n+                        displayName: Приключения\n+                      - topicId: 19\n+                        displayName: Дружба\n+                    bookCount: 8\n+                  - cycleId: 42\n+                    title: Лапин\n+                    coverImageUrl: https://cdn.litmarket.kids/covers/lapin.jpg\n+                    previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/lapin.jpg\n+                    minimumAgeYears: 3\n+                    maximumAgeYears: 5\n+                    topics:\n+                      - topicId: 16\n+                        displayName: Приключения\n+                    cycleAuthor:\n+                      authorId: 32\n+                      displayName: Юлия Симбирская\n+                    bookCount: 4\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+  /banners:\n+    get:\n+      tags: [Home]\n+      operationId: ListBanners\n+      summary: Список баннеров\n+      description: |\n+        Возвращает одну страницу баннеров для главного экрана. Параметр\n+        `type` выбирает набор баннеров: `characters` — карусель любимых\n+        героев. Баннеры в `items` идут в порядке их показа. `linkUrl`\n+        — ссылка баннера на страницу сайта или тот же адрес с\n+        query-строкой; поле отсутствует, если ссылки нет.\n+\n+        Если `type` не передан или имеет недопустимое значение, сервер\n+        возвращает ошибку `invalidArgument` для `type`.\n+      parameters:\n+        - $ref: \"#/components/parameters/BannerType\"\n+        - $ref: \"#/components/parameters/Page\"\n+        - $ref: \"#/components/parameters/PerPage\"\n+      responses:\n+        \"200\":\n+          description: Баннеры запрошенного типа.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/ListBannersResponse\"\n+              example:\n+                currentPage: 1\n+                perPage: 20\n+                total: 3\n+                items:\n+                  - bannerId: 71\n+                    displayName: Малышарики\n+                    imageUrl: https://cdn.litmarket.kids/characters/malyshariki.jpg\n+                    linkUrl: /characters/malyshariki\n+                  - bannerId: 72\n+                    displayName: Ми-ми-мишки\n+                    imageUrl: https://cdn.litmarket.kids/characters/mimi.jpg\n+                    linkUrl: /books?tag=приключения\n+                  - bannerId: 73\n+                    displayName: Фиксики\n+                    imageUrl: https://cdn.litmarket.kids/characters/fixiki.jpg\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+  /books/{bookId}:\n+    get:\n+      tags: [Books]\n+      operationId: GetBook\n+      summary: Получить книгу\n+      description: |\n+        Если книги нет или она недоступна текущему пользователю, сервер\n+        возвращает `notFound`. Значение `bookId` меньше 1 — ошибка\n+        `invalidArgument` для `bookId`.\n+\n+        `fieldMask` называет поля верхнего уровня. `authors`, `tags`,\n+        `cycle`, `textEdition` и `audioEdition` возвращаются целиком.\n+        Путь внутрь них (`authors.displayName`, `textEdition.price`,\n+        `cycle.title`) — ошибка `invalidArgument` для `fieldMask`.\n+        `bookId` возвращается всегда, даже если его нет в маске.\n+        Без маски метод возвращает все поля.\n+      parameters:\n+        - $ref: \"#/components/parameters/BookId\"\n+        - $ref: \"#/components/parameters/FieldMask\"\n+      responses:\n+        \"200\":\n+          description: Книга для экрана книги.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/Book\"\n+              example:\n+                bookId: 501\n+                title: Конек-горбунок\n+                slug: konek-gorbunok\n+                coverImageUrl: https://cdn.litmarket.kids/covers/konek.jpg\n+                authors:\n+                  - authorId: 33\n+                    displayName: Пётр Ершов\n+                    avatarUrl: https://cdn.litmarket.kids/avatars/33.jpg\n+                annotation: Сказка о том, как Иван поймал волшебную кобылицу и получил конька-горбунка.\n+                minimumAgeYears: 6\n+                maximumAgeYears: 12\n+                tags:\n+                  - tagId: 11\n+                    displayName: Сказки\n+                  - tagId: 16\n+                    displayName: Приключения\n+                cycle:\n+                  cycleId: 8\n+                  title: Сказки Ершова\n+                  position: 1\n+                viewCount: 1240\n+                commentCount: 18\n+                textUpdateCount: 3\n+                textEdition:\n+                  price: 150\n+                  pageCount: 48\n+                  owned: true\n+                  status:\n+                    name: finished\n+                    displayName: Закончена\n+                  discount:\n+                    price: 75\n+                    originalPrice: 150\n+                    percent: 50\n+                    endsAt: \"2026-12-15T21:00:00Z\"\n+                audioEdition:\n+                  price: 100\n+                  durationSeconds: 5400\n+                  owned: false\n+                  status:\n+                    name: working\n+                    displayName: В процессе\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+        \"404\":\n+          $ref: \"#/components/responses/NotFound\"\n+\n+  /user:\n+    get:\n+      tags: [User]\n+      operationId: GetUser\n+      summary: Получить текущего пользователя\n+      description: |\n+        Возвращает учётную запись пользователя, определённого по\n+        bearer-токену. Поля, допускающие `null`, всегда присутствуют в ответе\n+        и равны `null`, если значение не задано. `balance` — сумма в рублях\n+        в виде десятичной строки; может быть `\"0\"`.\n+\n+        `fieldMask` называет поля верхнего уровня. `pseudonymList` и `roles`\n+        возвращаются целиком; путь внутрь них — ошибка `invalidArgument`.\n+      parameters:\n+        - $ref: \"#/components/parameters/FieldMask\"\n+      responses:\n+        \"200\":\n+          description: Учётная запись текущего пользователя.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/User\"\n+              example:\n+                id: 1042\n+                nickname: Александр-Людвиг Салтыков-Щедрин-Рождественский\n+                email: anya@example.com\n+                avatar: https://cdn.litmarket.kids/avatars/1042.jpg\n+                lastname: null\n+                firstname: null\n+                gender: 1\n+                birthday: \"2016-05-02\"\n+                balance: \"0\"\n+                country: RU\n+                activated: true\n+                verified: true\n+                hasSelections: false\n+                pseudonymList:\n+                  - id: 1042\n+                    nickname: Александр-Людвиг Салтыков-Щедрин-Рождественский\n+                    avatarUrl: https://cdn.litmarket.kids/avatars/1042.jpg\n+                    isMain: true\n+                roles:\n+                  - id: 3\n+                    label: Читатель\n+                    name: reader\n+                    isMain: true\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+  /notifications/counters:\n+    get:\n+      tags: [Notifications]\n+      operationId: GetNotificationCounters\n+      summary: Получить счётчики уведомлений\n+      description: |\n+        Возвращает число непрочитанных книжных и общих уведомлений текущего\n+        пользователя. Значение `0` означает, что непрочитанных уведомлений\n+        этого вида нет.\n+\n+        Метод не помечает уведомления прочитанными.\n+      responses:\n+        \"200\":\n+          description: Число непрочитанных уведомлений текущего пользователя.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/NotificationCounters\"\n+              example:\n+                bookNotificationCount: 2\n+                commonNotificationCount: 0\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+  /notifications/book:\n+    get:\n+      tags: [Notifications]\n+      operationId: ListBookNotifications\n+      summary: Список книжных уведомлений\n+      description: |\n+        Возвращает книжные уведомления текущего пользователя. Метод\n+        не помечает уведомления прочитанными.\n+\n+        Сортировка: сначала новые, при одинаковом времени — по возрастанию\n+        `id`.\n+\n+        `type` принимает значения `audiobookUpdate`, `bookCreate`,\n+        `bookPresent`, `bookUpdate` и `changeBookStatus`.\n+      parameters:\n+        - $ref: \"#/components/parameters/Page\"\n+        - $ref: \"#/components/parameters/PerPage\"\n+      responses:\n+        \"200\":\n+          description: Страница книжных уведомлений.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/ListBookNotificationsResponse\"\n+              example:\n+                currentPage: 1\n+                perPage: 20\n+                total: 1\n+                items:\n+                  - id: 178915423\n+                    type: bookPresent\n+                    createdAt: \"2026-11-26T08:15:00Z\"\n+                    avatar: https://cdn.litmarket.kids/avatars/1042.jpg\n+                    bookCover: https://cdn.litmarket.kids/covers/grandma.jpg\n+                    bookName: Моя чудная бабушка\n+                    bookSlug: moya-chudnaya-babushka\n+                    userGender: 1\n+                    userNickname: Александр\n+                    userId: 1042\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+  /notifications/common:\n+    get:\n+      tags: [Notifications]\n+      operationId: ListCommonNotifications\n+      summary: Список общих уведомлений\n+      description: |\n+        Возвращает общие уведомления текущего пользователя. Метод\n+        не помечает уведомления прочитанными.\n+\n+        Сортировка: сначала новые, при одинаковом времени — по возрастанию\n+        `id`.\n+\n+        `filter` — одно условие равенства вида `field = \"value\"`.\n+        Поддерживается только поле `discount`: `discount = \"true\"` возвращает\n+        уведомления о скидках, `discount = \"false\"` — все остальные. Без\n+        `filter` возвращаются все общие уведомления.\n+\n+        `type` принимает значения `acceptContest`, `acceptInvitation`,\n+        `addQuote`, `approveParticipant`, `blogUpdate`, `comment`,\n+        `commentReply`, `techSupportTicket`, `discountBegin`, `invite`,\n+        `inviteAuthor`, `inviteCoAuthor`, `invitePartner`, `mailing`,\n+        `partnerRoyalty`, `rejectContest`, `rejectInvitation`,\n+        `rejectParticipant`, `subscribe`, `techSupportAnswer`,\n+        `userDocumentReady`, `loyalty` и `addBookToSelection`.\n+      parameters:\n+        - $ref: \"#/components/parameters/Page\"\n+        - $ref: \"#/components/parameters/PerPage\"\n+        - $ref: \"#/components/parameters/Filter\"\n+      responses:\n+        \"200\":\n+          description: Страница общих уведомлений.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/ListCommonNotificationsResponse\"\n+              example:\n+                currentPage: 1\n+                perPage: 20\n+                total: 1\n+                items:\n+                  - id: 178915500\n+                    type: mailing\n+                    createdAt: \"2026-11-26T08:15:00Z\"\n+                    message: Вам подарок\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+  /notifications/financial:\n+    get:\n+      tags: [Notifications]\n+      operationId: ListFinancialNotifications\n+      summary: Список финансовых уведомлений\n+      description: |\n+        Возвращает финансовые уведомления текущего пользователя. Метод\n+        не помечает уведомления прочитанными.\n+\n+        Сортировка: сначала новые, при одинаковом времени — по возрастанию\n+        `id`.\n+\n+        `filter` — одно условие равенства вида `field = \"value\"`.\n+        Поддерживается только поле `type`; значение — один из типов,\n+        перечисленных ниже. Без `filter` возвращаются все финансовые\n+        уведомления.\n+\n+        `type` принимает значения `balanceOutput`, `donateBookAccrual`,\n+        `donateBookDebit`, `purchase`, `purchaseRefund`, `referralDeduction`,\n+        `refill`, `sale`, `salePartner`, `saleRefund` и `borderSales`.\n+\n+        Денежные поля — суммы в рублях в виде десятичных строк; значение\n+        `\"0\"` допустимо.\n+      parameters:\n+        - $ref: \"#/components/parameters/Page\"\n+        - $ref: \"#/components/parameters/PerPage\"\n+        - $ref: \"#/components/parameters/Filter\"\n+      responses:\n+        \"200\":\n+          description: Страница финансовых уведомлений.\n+          content:\n+            application/json:\n+              schema:\n+                $ref: \"#/components/schemas/ListFinancialNotificationsResponse\"\n+              example:\n+                currentPage: 1\n+                perPage: 20\n+                total: 1\n+                items:\n+                  - id: 178915600\n+                    type: refill\n+                    createdAt: \"2026-11-26T08:15:00Z\"\n+                    balance: \"120\"\n+                    invoiceId: 9001\n+                    sum: \"100\"\n+        \"400\":\n+          $ref: \"#/components/responses/InvalidArgument\"\n+        \"401\":\n+          $ref: \"#/components/responses/Unauthenticated\"\n+\n+components:\n+  parameters:\n+    Page:\n+      name: page\n+      in: query\n+      required: false\n+      description: |\n+        Номер страницы, начиная с 1. По умолчанию 1. Значение меньше 1 —\n+        ошибка `invalidArgument`.\n+      schema:\n+        type: integer\n+        format: int32\n+        minimum: 1\n+        default: 1\n+    PerPage:\n+      name: perPage\n+      in: query\n+      required: false\n+      description: |\n+        Максимальное число элементов на странице: от 5 до 25, по умолчанию\n+        20. Значение вне диапазона — ошибка `invalidArgument`.\n+      schema:\n+        type: integer\n+        format: int32\n+        minimum: 5\n+        maximum: 25\n+        default: 20\n+    Filter:\n+      name: filter\n+      in: query\n+      required: false\n+      description: |\n+        Одно условие равенства вида `field = \"value\"`; значение — строка\n+        в двойных кавычках. Поля, по которым можно фильтровать, перечислены\n+        в описании метода. Без параметра фильтр не применяется.\n+      schema:\n+        type: string\n+        maxLength: 256\n+    FieldMask:\n+      name: fieldMask\n+      in: query\n+      required: false\n+      style: form\n+      explode: true\n+      description: |\n+        Поля верхнего уровня, которые нужно вернуть; параметр можно\n+        повторять. Каждый элемент — имя поля в camelCase, например\n+        `nickname` или `title`. Без параметра метод возвращает все поля.\n+        Путь внутрь поля (`authors.displayName`, `roles.name`) не\n+        принимается: вложенный объект или список запрашивается целиком.\n+        Неизвестное имя и вложенный путь — ошибка `invalidArgument`.\n+      schema:\n+        type: array\n+        maxItems: 32\n+        items:\n+          type: string\n+          minLength: 1\n+          maxLength: 64\n+    SliderType:\n+      name: type\n+      in: query\n+      required: true\n+      description: |\n+        Карусель книг: `topFree` — бесплатные книги, `recommended` —\n+        рекомендации, `topNew` — новинки. Все три возвращают карточки одного\n+        формата. Если параметр не передан или имеет недопустимое значение,\n+        сервер возвращает ошибку `invalidArgument` для `type`.\n+      schema:\n+        type: string\n+        enum: [topFree, recommended, topNew]\n+        example: recommended\n+    BannerType:\n+      name: type\n+      in: query\n+      required: true\n+      description: |\n+        Набор баннеров: `characters` — карусель любимых героев. Если параметр\n+        не передан или имеет недопустимое значение, сервер возвращает ошибку\n+        `invalidArgument` для `type`.\n+      schema:\n+        type: string\n+        enum: [characters]\n+        example: characters\n+    BookId:\n+      name: bookId\n+      in: path\n+      required: true\n+      description: |\n+        Идентификатор книги. Совпадает с `bookId` в карточках, истории\n+        чтения и уведомлениях. Значение меньше 1 — ошибка `invalidArgument`.\n+      schema:\n+        type: integer\n+        format: int64\n+        minimum: 1\n+  responses:\n+    InvalidArgument:\n+      description: |\n+        Запрос содержит недопустимое значение. Если ошибка относится\n+        к конкретному полю, оно указано в `field`.\n+      content:\n+        application/json:\n+          schema:\n+            $ref: \"#/components/schemas/Error\"\n+          example:\n+            code: invalidArgument\n+            message: fieldMask names an unknown field.\n+            field: fieldMask\n+    Unauthenticated:\n+      description: |\n+        Bearer-токен отсутствует или недействителен либо `X-SIGNATURE`\n+        не соответствует заголовкам и секрету приложения.\n+      content:\n+        application/json:\n+          schema:\n+            $ref: \"#/components/schemas/Error\"\n+          example:\n+            code: unauthenticated\n+            message: The bearer token or the signature was rejected.\n+    NotFound:\n+      description: |\n+        Объект не найден или недоступен текущему пользователю.\n+      content:\n+        application/json:\n+          schema:\n+            $ref: \"#/components/schemas/Error\"\n+          example:\n+            code: notFound\n+            message: The book was not found.\n+  schemas:\n+    Id:\n+      type: integer\n+      format: int64\n+      minimum: 1\n+      description: |\n+        Идентификатор объекта. Уникален в своей коллекции, не меняется и не\n+        используется повторно.\n+\n+    AccountId:\n+      type: integer\n+      format: int64\n+      minimum: 1\n+      description: Идентификатор учётной записи. Не меняется и не используется повторно. Совпадает с `User.id`.\n+\n+    NotificationId:\n+      type: integer\n+      format: int64\n+      minimum: 1\n+      description: |\n+        Идентификатор уведомления. Уникален среди уведомлений, не меняется\n+        и не используется повторно.\n+\n+    RoleName:\n+      type: string\n+      minLength: 1\n+      maxLength: 64\n+      description: |\n+        Код роли. Известные значения: `admin`, `advertiser`,\n+        `assistant`, `author`, `beta_reader`, `co_author`, `compiler`,\n+        `composer`, `copyright_holder`, `corrector`, `editor`,\n+        `illustrator`, `imposer`, `litagent`, `litmarket`, `litproducer`,\n+        `moderator`, `pr_manager`, `publisher`, `reader`, `reciter`,\n+        `reviewer`, `tech_support` и `translator`. Список может расширяться.\n+\n+    GenderCode:\n+      type: integer\n+      format: int32\n+      description: |\n+        Пол: `1` — мужской, `2` — женский. Те же коды, что в `User.gender`.\n+        Список кодов может расширяться.\n+\n+    RubAmount:\n+      type: string\n+      minLength: 1\n+      maxLength: 16\n+      pattern: \"^(0|[1-9][0-9]{0,12})(\\\\.[0-9]{1,2})?$\"\n+      description: |\n+        Сумма в рублях в виде десятичной строки, без разделителей разрядов.\n+        Может быть `\"0\"`.\n+      example: \"149\"\n+\n+    Slug:\n+      type: string\n+      minLength: 1\n+      maxLength: 200\n+      description: |\n+        Публичный слаг объекта. Сохраняется в уведомлении, даже если объект\n+        удалён.\n+\n+    NotificationTime:\n+      type: string\n+      format: date-time\n+      description: Время создания уведомления (UTC).\n+\n+    LinkUrl:\n+      type: string\n+      minLength: 1\n+      maxLength: 2048\n+      description: Абсолютный HTTPS URL или путь относительно сайта.\n+\n+    NotificationEntity:\n+      type: string\n+      minLength: 1\n+      maxLength: 64\n+      description: |\n+        Тип объекта, к которому относится уведомление. Известные значения:\n+        `ebook`, `audio`, `book`, `blog`, `littv`, `product`, `contest`,\n+        `balanceOutput`, `discount`, `invitationAssistant`, `order`,\n+        `refund`, `reward`, `techSupportTicket`, `userDocument` и\n+        `booksParticipant`. Список может расширяться.\n+\n+    UnreadCount:\n+      type: integer\n+      format: int32\n+      minimum: 0\n+      maximum: 100000\n+      description: |\n+        Число непрочитанных уведомлений. Значения больше 100000 возвращаются\n+        как 100000.\n+\n+    PaginationPage:\n+      type: integer\n+      format: int32\n+      minimum: 1\n+      description: Номер возвращённой страницы, начиная с 1.\n+      example: 1\n+    PaginationPerPage:\n+      type: integer\n+      format: int32\n+      minimum: 5\n+      maximum: 25\n+      description: Размер страницы, использованный в этом ответе. По умолчанию 20.\n+      example: 20\n+    PaginationTotal:\n+      type: integer\n+      format: int32\n+      minimum: 0\n+      description: |\n+        Общее число элементов, подходящих под запрос. Может быть `0`.\n+      example: 1\n+\n+    Error:\n+      type: object\n+      required: [code, message]\n+      description: |\n+        Ошибка выполнения запроса. В этой версии `code` принимает значения\n+        `invalidArgument`, `unauthenticated`, `permissionDenied` и `notFound`.\n+        Список может расширяться.\n+      properties:\n+        code:\n+          type: string\n+          minLength: 1\n+          maxLength: 64\n+          description: Машиночитаемый код причины в camelCase.\n+        message:\n+          type: string\n+          minLength: 1\n+          maxLength: 500\n+          description: Краткое пояснение для логов. Не предназначено для показа пользователю.\n+        field:\n+          type: string\n+          minLength: 1\n+          maxLength: 64\n+          description: |\n+            Путь в camelCase к полю запроса, к которому относится ошибка.\n+            Отсутствует, если ошибка не связана с конкретным полем.\n+\n+    Price:\n+      type: integer\n+      format: int32\n+      minimum: 0\n+      maximum: 1000000\n+      description: |\n+        Цена в рублях. `0` означает, что издание бесплатное.\n+      example: 149\n+\n+    TextEdition:\n+      type: object\n+      required: [price]\n+      description: |\n+        Текстовое издание книги. Отсутствует, если у книги нет текстового\n+        издания.\n+      properties:\n+        price:\n+          $ref: \"#/components/schemas/Price\"\n+        pageCount:\n+          type: integer\n+          format: int32\n+          minimum: 1\n+          maximum: 10000\n+          description: Число страниц текстового издания.\n+        owned:\n+          type: boolean\n+          description: |\n+            Текущий пользователь купил это издание или получил его\n+            в подарок. Издание с `price`\n+            равным `0` полностью доступно, когда значение равно `false`.\n+        status:\n+          $ref: \"#/components/schemas/EditionStatus\"\n+        discount:\n+          $ref: \"#/components/schemas/EditionDiscount\"\n+\n+    AudioEdition:\n+      type: object\n+      required: [price]\n+      description: |\n+        Аудиоиздание книги. Отсутствует, если у книги нет аудиоиздания.\n+      properties:\n+        price:\n+          $ref: \"#/components/schemas/Price\"\n+        durationSeconds:\n+          type: integer\n+          format: int32\n+          minimum: 1\n+          maximum: 200000\n+          description: Длительность записи в секундах.\n+        owned:\n+          type: boolean\n+          description: |\n+            Текущий пользователь купил это издание или получил его\n+            в подарок. Возвращается только в `GetBook`. Издание с `price`\n+            равным `0` можно слушать и когда значение равно `false`.\n+        status:\n+          $ref: \"#/components/schemas/EditionStatus\"\n+        discount:\n+          $ref: \"#/components/schemas/EditionDiscount\"\n+\n+    EditionStatus:\n+      type: object\n+      required: [name, displayName]\n+      description: |\n+        Статус написания издания.\n+      properties:\n+        name:\n+          type: string\n+          minLength: 1\n+          maxLength: 32\n+          description: |\n+            Код статуса. Известные значения: `working` — пишется,\n+            `finished` — завершено, `frozen` — заморожено.\n+          example: finished\n+        displayName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+\n+    EditionDiscount:\n+      type: object\n+      required: [price, originalPrice, percent, endsAt]\n+      description: |\n+        Действующая скидка на издание.\n+      properties:\n+        price:\n+          allOf:\n+            - $ref: \"#/components/schemas/Price\"\n+          description: Цена со скидкой, в рублях.\n+        originalPrice:\n+          allOf:\n+            - $ref: \"#/components/schemas/Price\"\n+          description: Цена до скидки, в рублях.\n+        percent:\n+          type: integer\n+          format: int32\n+          minimum: 1\n+          maximum: 99\n+          description: Размер скидки в целых процентах.\n+          example: 50\n+        endsAt:\n+          type: string\n+          format: date-time\n+          description: Момент окончания скидки (UTC).\n+\n+    AuthorSnapshot:\n+      type: object\n+      required: [authorId, displayName]\n+      properties:\n+        authorId:\n+          $ref: \"#/components/schemas/Id\"\n+        displayName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        avatarUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/ImageUrl\"\n+          description: |\n+            Ссылка на аватар автора. Отсутствует, если аватара нет.\n+\n+    TopicSnapshot:\n+      type: object\n+      required: [topicId, displayName]\n+      description: |\n+        Копия данных темы в карточке цикла. `topicId` совпадает\n+        с `ListTopics`. Актуальное название хранится у самой темы.\n+      properties:\n+        topicId:\n+          $ref: \"#/components/schemas/Id\"\n+        displayName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+\n+    DisplayName:\n+      type: string\n+      minLength: 1\n+      description: |\n+        Отображаемое имя. UTF-8.\n+\n+    Title:\n+      type: string\n+      minLength: 1\n+      description: |\n+        Отображаемое название. UTF-8.\n+\n+    ImageUrl:\n+      type: string\n+      format: uri\n+      minLength: 1\n+      maxLength: 2048\n+      description: Абсолютный HTTPS URL изображения.\n+\n+    User:\n+      type: object\n+      required:\n+        - id\n+        - nickname\n+        - email\n+        - avatar\n+        - lastname\n+        - firstname\n+        - gender\n+        - birthday\n+        - balance\n+        - country\n+        - activated\n+        - verified\n+        - hasSelections\n+        - pseudonymList\n+        - roles\n+      description: |\n+        Учётная запись текущего пользователя. Поля, допускающие `null`,\n+        присутствуют всегда; `null` означает, что значение не задано.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/AccountId\"\n+        nickname:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        email:\n+          type: string\n+          format: email\n+          minLength: 1\n+          maxLength: 254\n+        avatar:\n+          type: string\n+          format: uri\n+          nullable: true\n+          maxLength: 2048\n+          description: Абсолютный HTTPS URL аватара. `null`, если аватара нет.\n+        lastname:\n+          type: string\n+          nullable: true\n+          maxLength: 120\n+          description: Фамилия. `null`, если не указана.\n+        firstname:\n+          type: string\n+          nullable: true\n+          maxLength: 120\n+          description: Имя. `null`, если не указано.\n+        gender:\n+          type: integer\n+          format: int32\n+          nullable: true\n+          description: |\n+            Пол: `1` — мужской, `2` — женский, `null` — не указан. Список\n+            кодов может расширяться.\n+        birthday:\n+          type: string\n+          format: date\n+          nullable: true\n+          description: Дата рождения в формате `YYYY-MM-DD`. `null`, если не указана.\n+        balance:\n+          type: string\n+          minLength: 1\n+          maxLength: 16\n+          pattern: \"^(0|[1-9][0-9]{0,12})(\\\\.[0-9]{1,2})?$\"\n+          description: |\n+            Баланс в рублях в виде десятичной строки, без разделителей\n+            разрядов. Может быть `\"0\"`.\n+          example: \"0\"\n+        country:\n+          type: string\n+          nullable: true\n+          maxLength: 80\n+          description: Страна, указанная в учётной записи. `null`, если не указана.\n+        activated:\n+          type: boolean\n+          description: \"`true`, если учётная запись активирована.\"\n+        verified:\n+          type: boolean\n+          description: \"`true`, если учётная запись подтверждена.\"\n+        hasSelections:\n+          type: boolean\n+          description: \"`true`, если у пользователя есть хотя бы одна подборка.\"\n+        pseudonymList:\n+          type: array\n+          maxItems: 20\n+          items:\n+            $ref: \"#/components/schemas/UserPseudonym\"\n+        roles:\n+          type: array\n+          maxItems: 30\n+          items:\n+            $ref: \"#/components/schemas/UserRole\"\n+\n+    UserPseudonym:\n+      type: object\n+      required: [id, nickname, avatarUrl, isMain]\n+      properties:\n+        id:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+        nickname:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        avatarUrl:\n+          type: string\n+          format: uri\n+          nullable: true\n+          maxLength: 2048\n+          description: Абсолютный HTTPS URL аватара псевдонима. `null`, если аватара нет.\n+        isMain:\n+          type: boolean\n+          description: \"`true` для основного псевдонима.\"\n+\n+    UserRole:\n+      type: object\n+      required: [id, label, name, isMain]\n+      properties:\n+        id:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+        label:\n+          type: string\n+          minLength: 1\n+          maxLength: 80\n+          description: Название роли для показа пользователю.\n+        name:\n+          $ref: \"#/components/schemas/RoleName\"\n+        isMain:\n+          type: boolean\n+          description: \"`true` для основной роли.\"\n+\n+    NotificationCounters:\n+      type: object\n+      required: [bookNotificationCount, commonNotificationCount]\n+      description: |\n+        Число непрочитанных книжных и общих уведомлений текущего\n+        пользователя.\n+      properties:\n+        bookNotificationCount:\n+          allOf:\n+            - $ref: \"#/components/schemas/UnreadCount\"\n+          description: Число непрочитанных книжных уведомлений.\n+        commonNotificationCount:\n+          allOf:\n+            - $ref: \"#/components/schemas/UnreadCount\"\n+          description: Число непрочитанных общих уведомлений.\n+\n+    BookNotification:\n+      oneOf:\n+        - $ref: \"#/components/schemas/AudiobookUpdateNotification\"\n+        - $ref: \"#/components/schemas/BookCreateNotification\"\n+        - $ref: \"#/components/schemas/BookPresentNotification\"\n+        - $ref: \"#/components/schemas/BookUpdateNotification\"\n+        - $ref: \"#/components/schemas/ChangeBookStatusNotification\"\n+      discriminator:\n+        propertyName: type\n+        mapping:\n+          audiobookUpdate: \"#/components/schemas/AudiobookUpdateNotification\"\n+          bookCreate: \"#/components/schemas/BookCreateNotification\"\n+          bookPresent: \"#/components/schemas/BookPresentNotification\"\n+          bookUpdate: \"#/components/schemas/BookUpdateNotification\"\n+          changeBookStatus: \"#/components/schemas/ChangeBookStatusNotification\"\n+      description: |\n+        Книжное уведомление. Набор полей зависит от `type`. Слаги\n+        сохраняются, даже если объект удалён.\n+\n+    CommonNotification:\n+      oneOf:\n+        - $ref: \"#/components/schemas/AcceptContestNotification\"\n+        - $ref: \"#/components/schemas/AcceptInvitationNotification\"\n+        - $ref: \"#/components/schemas/AddQuoteNotification\"\n+        - $ref: \"#/components/schemas/ApproveParticipantNotification\"\n+        - $ref: \"#/components/schemas/BlogUpdateNotification\"\n+        - $ref: \"#/components/schemas/CommentNotification\"\n+        - $ref: \"#/components/schemas/CommentReplyNotification\"\n+        - $ref: \"#/components/schemas/TechSupportTicketNotification\"\n+        - $ref: \"#/components/schemas/DiscountBeginNotification\"\n+        - $ref: \"#/components/schemas/InviteNotification\"\n+        - $ref: \"#/components/schemas/InviteAuthorNotification\"\n+        - $ref: \"#/components/schemas/InviteCoAuthorNotification\"\n+        - $ref: \"#/components/schemas/InvitePartnerNotification\"\n+        - $ref: \"#/components/schemas/MailingNotification\"\n+        - $ref: \"#/components/schemas/PartnerRoyaltyNotification\"\n+        - $ref: \"#/components/schemas/RejectContestNotification\"\n+        - $ref: \"#/components/schemas/RejectInvitationNotification\"\n+        - $ref: \"#/components/schemas/RejectParticipantNotification\"\n+        - $ref: \"#/components/schemas/SubscribeNotification\"\n+        - $ref: \"#/components/schemas/TechSupportAnswerNotification\"\n+        - $ref: \"#/components/schemas/UserDocumentReadyNotification\"\n+        - $ref: \"#/components/schemas/LoyaltyNotification\"\n+        - $ref: \"#/components/schemas/AddBookToSelectionNotification\"\n+      discriminator:\n+        propertyName: type\n+        mapping:\n+          acceptContest: \"#/components/schemas/AcceptContestNotification\"\n+          acceptInvitation: \"#/components/schemas/AcceptInvitationNotification\"\n+          addQuote: \"#/components/schemas/AddQuoteNotification\"\n+          approveParticipant: \"#/components/schemas/ApproveParticipantNotification\"\n+          blogUpdate: \"#/components/schemas/BlogUpdateNotification\"\n+          comment: \"#/components/schemas/CommentNotification\"\n+          commentReply: \"#/components/schemas/CommentReplyNotification\"\n+          techSupportTicket: \"#/components/schemas/TechSupportTicketNotification\"\n+          discountBegin: \"#/components/schemas/DiscountBeginNotification\"\n+          invite: \"#/components/schemas/InviteNotification\"\n+          inviteAuthor: \"#/components/schemas/InviteAuthorNotification\"\n+          inviteCoAuthor: \"#/components/schemas/InviteCoAuthorNotification\"\n+          invitePartner: \"#/components/schemas/InvitePartnerNotification\"\n+          mailing: \"#/components/schemas/MailingNotification\"\n+          partnerRoyalty: \"#/components/schemas/PartnerRoyaltyNotification\"\n+          rejectContest: \"#/components/schemas/RejectContestNotification\"\n+          rejectInvitation: \"#/components/schemas/RejectInvitationNotification\"\n+          rejectParticipant: \"#/components/schemas/RejectParticipantNotification\"\n+          subscribe: \"#/components/schemas/SubscribeNotification\"\n+          techSupportAnswer: \"#/components/schemas/TechSupportAnswerNotification\"\n+          userDocumentReady: \"#/components/schemas/UserDocumentReadyNotification\"\n+          loyalty: \"#/components/schemas/LoyaltyNotification\"\n+          addBookToSelection: \"#/components/schemas/AddBookToSelectionNotification\"\n+      description: |\n+        Общее уведомление. Набор полей зависит от `type`. Слаги\n+        сохраняются, даже если объект удалён.\n+\n+    FinancialNotification:\n+      oneOf:\n+        - $ref: \"#/components/schemas/BalanceOutputNotification\"\n+        - $ref: \"#/components/schemas/DonateBookAccrualNotification\"\n+        - $ref: \"#/components/schemas/DonateBookDebitNotification\"\n+        - $ref: \"#/components/schemas/PurchaseNotification\"\n+        - $ref: \"#/components/schemas/PurchaseRefundNotification\"\n+        - $ref: \"#/components/schemas/ReferralDeductionNotification\"\n+        - $ref: \"#/components/schemas/RefillNotification\"\n+        - $ref: \"#/components/schemas/SaleNotification\"\n+        - $ref: \"#/components/schemas/SalePartnerNotification\"\n+        - $ref: \"#/components/schemas/SaleRefundNotification\"\n+        - $ref: \"#/components/schemas/BorderSalesNotification\"\n+      discriminator:\n+        propertyName: type\n+        mapping:\n+          balanceOutput: \"#/components/schemas/BalanceOutputNotification\"\n+          donateBookAccrual: \"#/components/schemas/DonateBookAccrualNotification\"\n+          donateBookDebit: \"#/components/schemas/DonateBookDebitNotification\"\n+          purchase: \"#/components/schemas/PurchaseNotification\"\n+          purchaseRefund: \"#/components/schemas/PurchaseRefundNotification\"\n+          referralDeduction: \"#/components/schemas/ReferralDeductionNotification\"\n+          refill: \"#/components/schemas/RefillNotification\"\n+          sale: \"#/components/schemas/SaleNotification\"\n+          salePartner: \"#/components/schemas/SalePartnerNotification\"\n+          saleRefund: \"#/components/schemas/SaleRefundNotification\"\n+          borderSales: \"#/components/schemas/BorderSalesNotification\"\n+      description: |\n+        Финансовое уведомление. Набор полей зависит от `type`. Денежные\n+        поля — суммы в рублях в виде десятичных строк.\n+\n+    ListBookNotificationsResponse:\n+      type: object\n+      required: [currentPage, items, total, perPage]\n+      description: Страница книжных уведомлений.\n+      properties:\n+        currentPage:\n+          $ref: \"#/components/schemas/PaginationPage\"\n+        items:\n+          type: array\n+          maxItems: 25\n+          items:\n+            $ref: \"#/components/schemas/BookNotification\"\n+        total:\n+          $ref: \"#/components/schemas/PaginationTotal\"\n+        perPage:\n+          $ref: \"#/components/schemas/PaginationPerPage\"\n+\n+    ListCommonNotificationsResponse:\n+      type: object\n+      required: [currentPage, items, total, perPage]\n+      description: Страница общих уведомлений.\n+      properties:\n+        currentPage:\n+          $ref: \"#/components/schemas/PaginationPage\"\n+        items:\n+          type: array\n+          maxItems: 25\n+          items:\n+            $ref: \"#/components/schemas/CommonNotification\"\n+        total:\n+          $ref: \"#/components/schemas/PaginationTotal\"\n+        perPage:\n+          $ref: \"#/components/schemas/PaginationPerPage\"\n+\n+    ListFinancialNotificationsResponse:\n+      type: object\n+      required: [currentPage, items, total, perPage]\n+      description: Страница финансовых уведомлений.\n+      properties:\n+        currentPage:\n+          $ref: \"#/components/schemas/PaginationPage\"\n+        items:\n+          type: array\n+          maxItems: 25\n+          items:\n+            $ref: \"#/components/schemas/FinancialNotification\"\n+        total:\n+          $ref: \"#/components/schemas/PaginationTotal\"\n+        perPage:\n+          $ref: \"#/components/schemas/PaginationPerPage\"\n+\n+    AudiobookUpdateNotification:\n+      type: object\n+      required: [id, type, createdAt, avatar, bookSlug, bookCover, bookName, newDurationSeconds, oldDurationSeconds, userGender, userNickname, userId]\n+      description: Изменилась длительность аудиокниги, на которую подписан пользователь.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [audiobookUpdate]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        avatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        newDurationSeconds:\n+          type: integer\n+          format: int32\n+          minimum: 0\n+          maximum: 200000\n+          description: Длительность записи после обновления, в секундах.\n+        oldDurationSeconds:\n+          type: integer\n+          format: int32\n+          minimum: 0\n+          maximum: 200000\n+          description: Длительность записи до обновления, в секундах.\n+        userGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        userNickname:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        userId:\n+          $ref: \"#/components/schemas/AccountId\"\n+\n+    BookCreateNotification:\n+      type: object\n+      required: [id, type, createdAt, avatar, bookCover, bookName, bookSlug, userGender, userNickname, userId]\n+      description: Автор, на которого подписан пользователь, опубликовал книгу.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [bookCreate]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        avatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        userGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        userNickname:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        userId:\n+          $ref: \"#/components/schemas/AccountId\"\n+\n+    BookPresentNotification:\n+      type: object\n+      required: [id, type, createdAt, avatar, bookCover, bookName, bookSlug, userGender, userNickname, userId]\n+      description: Пользователю подарили книгу.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [bookPresent]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        avatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        userGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        userNickname:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        userId:\n+          $ref: \"#/components/schemas/AccountId\"\n+\n+    BookUpdateNotification:\n+      type: object\n+      required: [id, type, createdAt, avatar, bookCover, bookName, newPageCount, oldPageCount, bookSlug, userGender, userNickname, userId]\n+      description: Изменилось число страниц текстовой книги, на которую подписан пользователь.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [bookUpdate]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        avatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        newPageCount:\n+          type: integer\n+          format: int32\n+          minimum: 0\n+          maximum: 100000\n+          description: Число страниц после обновления.\n+        oldPageCount:\n+          type: integer\n+          format: int32\n+          minimum: 0\n+          maximum: 100000\n+          description: Число страниц до обновления.\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        userGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        userNickname:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        userId:\n+          $ref: \"#/components/schemas/AccountId\"\n+\n+    ChangeBookStatusNotification:\n+      type: object\n+      required: [id, type, createdAt, avatar, bookCover, bookName, oldStatus, newStatus, bookSlug, userGender, userNickname, userId, entity]\n+      description: Изменился статус издания книги.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [changeBookStatus]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        avatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        oldStatus:\n+          type: string\n+          minLength: 1\n+          maxLength: 64\n+          description: |\n+            Статус до изменения. Список значений может расширяться.\n+        newStatus:\n+          type: string\n+          minLength: 1\n+          maxLength: 64\n+          description: |\n+            Статус после изменения. Список значений может расширяться.\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        userGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        userNickname:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        userId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        entity:\n+          type: string\n+          enum: [ebook, audio]\n+          description: Издание, статус которого изменился.\n+\n+    AcceptContestNotification:\n+      type: object\n+      required: [id, type, createdAt, contestName, contestUrl, bookName, bookSlug, bookCover]\n+      description: Книга принята на конкурс.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [acceptContest]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        contestName:\n+          $ref: \"#/components/schemas/Title\"\n+        contestUrl:\n+          $ref: \"#/components/schemas/LinkUrl\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+\n+    AcceptInvitationNotification:\n+      type: object\n+      required: [id, type, createdAt, acceptReceiverName, acceptReceiverGender, acceptReceiverRole, acceptReceiverId, acceptReceiverAvatar]\n+      description: Приглашённый принял приглашение и получил роль в книге.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [acceptInvitation]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        acceptReceiverName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        acceptReceiverGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        acceptReceiverRole:\n+          $ref: \"#/components/schemas/RoleName\"\n+        acceptReceiverId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        acceptReceiverAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+\n+    AddQuoteNotification:\n+      type: object\n+      required: [id, type, createdAt, quoterName, quoterAvatar, quoterGender, quoterId]\n+      description: Пользователя процитировали.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [addQuote]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        quoterName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        quoterAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        quoterGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        quoterId:\n+          $ref: \"#/components/schemas/AccountId\"\n+\n+    ApproveParticipantNotification:\n+      type: object\n+      required: [id, type, createdAt, approverName, approverAvatar, approverGender, approverId, bookName, bookSlug, bookCover]\n+      description: Приглашение в соавторы одобрено.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [approveParticipant]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        approverName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        approverAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        approverGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        approverId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+\n+    BlogUpdateNotification:\n+      type: object\n+      required: [id, type, createdAt, bloggerName, bloggerAvatar, bloggerGender, bloggerId, blogUrl, blogTitle]\n+      description: Новая запись в блоге, на который подписан пользователь.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [blogUpdate]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        bloggerName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        bloggerAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bloggerGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        bloggerId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        blogUrl:\n+          $ref: \"#/components/schemas/LinkUrl\"\n+        blogTitle:\n+          $ref: \"#/components/schemas/Title\"\n+\n+    CommentNotification:\n+      type: object\n+      required: [id, type, createdAt, commentatorName, commentatorAvatar, commentatorGender, commentatorId, commentId, comment, entity, entityUrl, entityName, entitySlug]\n+      description: Новый комментарий к книге, записи блога или другому объекту.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [comment]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        commentatorName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        commentatorAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        commentatorGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        commentatorId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        commentId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор комментария. Не меняется и не используется повторно.\n+        comment:\n+          type: string\n+          minLength: 1\n+          maxLength: 5000\n+          description: Текст комментария.\n+        entity:\n+          $ref: \"#/components/schemas/NotificationEntity\"\n+        entityUrl:\n+          $ref: \"#/components/schemas/LinkUrl\"\n+        entityName:\n+          $ref: \"#/components/schemas/Title\"\n+        entitySlug:\n+          type: string\n+          nullable: true\n+          maxLength: 200\n+          description: |\n+            Публичный слаг объекта. `null`, если у объекта нет слага.\n+            Сохраняется, даже если объект удалён.\n+\n+    CommentReplyNotification:\n+      type: object\n+      required: [id, type, createdAt, replierId, replierName, replierAvatar, replierGender, parentCommentId, parentComment, replyCommentId, replyComment, entity, entityName, entityUrl, entitySlug]\n+      description: Ответ на комментарий.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [commentReply]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        replierId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        replierName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        replierAvatar:\n+          type: string\n+          format: uri\n+          nullable: true\n+          maxLength: 2048\n+          description: Абсолютный HTTPS URL аватара. `null`, если аватара нет.\n+        replierGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        parentCommentId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор комментария, на который ответили.\n+        parentComment:\n+          type: string\n+          maxLength: 5000\n+          description: Текст комментария, на который ответили. Может быть пустой строкой.\n+        replyCommentId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор ответа.\n+        replyComment:\n+          type: string\n+          maxLength: 5000\n+          description: Текст ответа. Может быть пустой строкой.\n+        entity:\n+          $ref: \"#/components/schemas/NotificationEntity\"\n+        entityName:\n+          $ref: \"#/components/schemas/Title\"\n+        entityUrl:\n+          $ref: \"#/components/schemas/LinkUrl\"\n+        entitySlug:\n+          type: string\n+          nullable: true\n+          maxLength: 200\n+          description: |\n+            Публичный слаг объекта. `null`, если у объекта нет слага.\n+            Сохраняется, даже если объект удалён.\n+\n+    TechSupportTicketNotification:\n+      type: object\n+      required: [id, type, createdAt, ticketCreatorId, ticketCreatorAvatar, ticketCreatorName, ticketCreatorGender, ticketTheme, ticketUrl, ticketId]\n+      description: Создано обращение в поддержку.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [techSupportTicket]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        ticketCreatorId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        ticketCreatorAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        ticketCreatorName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        ticketCreatorGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        ticketTheme:\n+          $ref: \"#/components/schemas/Title\"\n+        ticketUrl:\n+          $ref: \"#/components/schemas/LinkUrl\"\n+        ticketId:\n+          type: string\n+          minLength: 1\n+          maxLength: 64\n+          description: Идентификатор обращения в поддержку.\n+\n+    DiscountBeginNotification:\n+      type: object\n+      required: [id, type, createdAt, discountCreatorName, discountCreatorId, discountCreatorAvatar, discountCreatorGender, bookSlug, bookCover, bookName, price, discountPrice, discountEnd]\n+      description: На книгу началась скидка.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [discountBegin]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        discountCreatorName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        discountCreatorId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        discountCreatorAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        discountCreatorGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        price:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        discountPrice:\n+          allOf:\n+            - $ref: \"#/components/schemas/RubAmount\"\n+          description: Цена со скидкой.\n+        discountEnd:\n+          type: string\n+          format: date-time\n+          description: Время окончания скидки (UTC).\n+\n+    InviteNotification:\n+      type: object\n+      required: [id, type, createdAt, inviterId, inviterAvatar, inviterName, inviterGender, role, accepted]\n+      description: Приглашение к совместной работе над книгой.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [invite]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        inviterId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        inviterAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        inviterName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        inviterGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        role:\n+          $ref: \"#/components/schemas/RoleName\"\n+        accepted:\n+          type: boolean\n+          nullable: true\n+          description: |\n+            `true` — приглашение принято, `false` — отклонено, `null` —\n+            ответа ещё нет.\n+\n+    InviteAuthorNotification:\n+      type: object\n+      required: [id, type, createdAt, inviterName, inviterId, inviterAvatar, inviterGender, bookSlug, bookName, bookCover, participantApproved]\n+      description: Приглашение стать автором книги.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [inviteAuthor]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        inviterName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        inviterId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        inviterAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        inviterGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        participantApproved:\n+          type: boolean\n+          nullable: true\n+          description: |\n+            `true` — приглашение принято, `false` — отклонено, `null` —\n+            ответа ещё нет.\n+\n+    InviteCoAuthorNotification:\n+      type: object\n+      required: [id, type, createdAt, inviterId, inviterAvatar, inviterName, inviterGender, bookSlug, bookName, bookCover, participantApproved]\n+      description: Приглашение стать соавтором книги.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [inviteCoAuthor]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        inviterId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        inviterAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        inviterName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        inviterGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        participantApproved:\n+          type: boolean\n+          nullable: true\n+          description: |\n+            `true` — приглашение принято, `false` — отклонено, `null` —\n+            ответа ещё нет.\n+\n+    InvitePartnerNotification:\n+      type: object\n+      required: [id, type, createdAt, inviterId, inviterAvatar, inviterName, inviterGender, bookSlug, bookCover, bookName, role]\n+      description: Приглашение участвовать в работе над книгой в указанной роли.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [invitePartner]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        inviterId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        inviterAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        inviterName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        inviterGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        role:\n+          $ref: \"#/components/schemas/RoleName\"\n+\n+    MailingNotification:\n+      type: object\n+      required: [id, type, createdAt, message]\n+      description: Сообщение от сервиса.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [mailing]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        message:\n+          type: string\n+          minLength: 1\n+          maxLength: 5000\n+          description: Текст сообщения.\n+\n+    PartnerRoyaltyNotification:\n+      type: object\n+      required: [id, type, createdAt, inviterId, inviterAvatar, inviterName, inviterGender, bookSlug, bookCover, bookName, royalty]\n+      description: Для книги назначена доля роялти.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [partnerRoyalty]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        inviterId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        inviterAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        inviterName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        inviterGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        royalty:\n+          type: number\n+          minimum: 0\n+          maximum: 100\n+          description: Доля роялти в процентах.\n+        bookType:\n+          type: string\n+          description: |\n+            Издание, к которому относится роялти: `ebook`, `audio` или `book`.\n+            Отсутствует, если издание не указано. Список значений может\n+            расширяться.\n+\n+    RejectContestNotification:\n+      type: object\n+      required: [id, type, createdAt, contestName, contestUrl, bookSlug, bookCover, bookName, reason]\n+      description: Книга не принята на конкурс.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [rejectContest]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        contestName:\n+          $ref: \"#/components/schemas/Title\"\n+        contestUrl:\n+          $ref: \"#/components/schemas/LinkUrl\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        reason:\n+          type: string\n+          maxLength: 5000\n+          description: Причина отказа. Может быть пустой строкой.\n+\n+    RejectInvitationNotification:\n+      type: object\n+      required: [id, type, createdAt, rejectorName, rejectorId, rejectorAvatar, rejectorGender, rejectorRole]\n+      description: Приглашённый отклонил приглашение к работе над книгой.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [rejectInvitation]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        rejectorName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        rejectorId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        rejectorAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        rejectorGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        rejectorRole:\n+          $ref: \"#/components/schemas/RoleName\"\n+\n+    RejectParticipantNotification:\n+      type: object\n+      required: [id, type, createdAt, rejectorName, rejectorId, rejectorAvatar, rejectorGender, bookName, bookSlug, bookCover]\n+      description: Приглашение в соавторы отклонено.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [rejectParticipant]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        rejectorName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        rejectorId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        rejectorAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        rejectorGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        bookCover:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+\n+    SubscribeNotification:\n+      type: object\n+      required: [id, type, createdAt, subscriberName, subscriberId, subscriberAvatar, subscriberGender]\n+      description: На пользователя подписались.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [subscribe]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        subscriberName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        subscriberId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        subscriberAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        subscriberGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+\n+    TechSupportAnswerNotification:\n+      type: object\n+      required: [id, type, createdAt, ticketUrl, ticketId]\n+      description: Поддержка ответила на обращение.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [techSupportAnswer]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        ticketUrl:\n+          $ref: \"#/components/schemas/LinkUrl\"\n+        ticketId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор обращения в поддержку.\n+\n+    UserDocumentReadyNotification:\n+      type: object\n+      required: [id, type, createdAt, documentName, documentStatus, documentComment]\n+      description: Документ пользователя обработан.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [userDocumentReady]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        documentName:\n+          $ref: \"#/components/schemas/Title\"\n+        documentStatus:\n+          type: string\n+          minLength: 1\n+          maxLength: 64\n+          description: |\n+            Статус документа. Список значений может расширяться.\n+        documentComment:\n+          type: string\n+          maxLength: 5000\n+          description: Комментарий к документу. Может быть пустой строкой.\n+\n+    LoyaltyNotification:\n+      type: object\n+      required: [authorAvatar, authorName, authorId, createdAt, id, message, title, type]\n+      description: Сообщение автора в рамках программы лояльности.\n+      properties:\n+        authorAvatar:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        authorName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        authorId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        message:\n+          type: string\n+          minLength: 1\n+          maxLength: 5000\n+          description: Текст сообщения.\n+        title:\n+          $ref: \"#/components/schemas/Title\"\n+        type:\n+          type: string\n+          enum: [loyalty]\n+\n+    AddBookToSelectionNotification:\n+      type: object\n+      required: [id, type, createdAt, bookName, bookSlug, coverUrl, selectionSlug, selectionName]\n+      description: Книгу добавили в подборку.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [addBookToSelection]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        coverUrl:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+        selectionSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        selectionName:\n+          $ref: \"#/components/schemas/Title\"\n+\n+    BalanceOutputNotification:\n+      type: object\n+      required: [id, type, createdAt, sum, balance, invoiceId, periodStart, periodEnd]\n+      description: Выплата с баланса за период.\n+      properties:\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        type:\n+          type: string\n+          enum: [balanceOutput]\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        sum:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        balance:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        invoiceId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор счёта выплаты.\n+        periodStart:\n+          type: string\n+          format: date\n+          description: Первый день периода выплаты.\n+        periodEnd:\n+          type: string\n+          format: date\n+          description: Последний день периода выплаты.\n+\n+    DonateBookAccrualNotification:\n+      type: object\n+      required: [anonymous, bookName, bookSlug, createdAt, id, invoiceId, message, senderId, senderName, sum, type]\n+      description: Пользователь получил донат за книгу.\n+      properties:\n+        anonymous:\n+          type: boolean\n+          description: \"`true`, если отправитель скрыл своё имя.\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        invoiceId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор счёта доната.\n+        message:\n+          type: string\n+          nullable: true\n+          maxLength: 5000\n+          description: Сообщение отправителя. `null`, если сообщения нет.\n+        senderId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        senderName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        sum:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        type:\n+          type: string\n+          enum: [donateBookAccrual]\n+\n+    DonateBookDebitNotification:\n+      type: object\n+      required: [createdAt, id, invoiceId, message, receiverId, receiverName, sum, type]\n+      description: Пользователь отправил донат.\n+      properties:\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        invoiceId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор счёта доната.\n+        message:\n+          type: string\n+          nullable: true\n+          maxLength: 5000\n+          description: Сообщение к донату. `null`, если сообщения нет.\n+        receiverId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        receiverName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        sum:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        type:\n+          type: string\n+          enum: [donateBookDebit]\n+\n+    PurchaseNotification:\n+      type: object\n+      required: [balance, createdAt, entity, entityName, entitySlug, entityUrl, id, invoiceId, price, type]\n+      description: Пользователь оплатил книгу или заказ.\n+      properties:\n+        balance:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        entity:\n+          $ref: \"#/components/schemas/NotificationEntity\"\n+        entityName:\n+          $ref: \"#/components/schemas/Title\"\n+        entitySlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        entityUrl:\n+          $ref: \"#/components/schemas/LinkUrl\"\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        invoiceId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор счёта покупки.\n+        price:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        type:\n+          type: string\n+          enum: [purchase]\n+\n+    PurchaseRefundNotification:\n+      type: object\n+      required: [balance, createdAt, description, id, invoiceId, invoiceToRefundId, price, type]\n+      description: Деньги за покупку возвращены пользователю.\n+      properties:\n+        balance:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        description:\n+          type: string\n+          nullable: true\n+          maxLength: 5000\n+          description: Причина возврата. `null`, если не указана.\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        invoiceId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор счёта возврата.\n+        invoiceToRefundId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор исходного счёта, по которому сделан возврат.\n+        price:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        type:\n+          type: string\n+          enum: [purchaseRefund]\n+\n+    ReferralDeductionNotification:\n+      type: object\n+      required: [balance, createdAt, entity, entityName, entitySlug, entityUrl, id, invoiceId, price, referralGender, referralName, referralId, type]\n+      description: Произведено реферальное удержание.\n+      properties:\n+        balance:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        entity:\n+          $ref: \"#/components/schemas/NotificationEntity\"\n+        entityName:\n+          $ref: \"#/components/schemas/Title\"\n+        entitySlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        entityUrl:\n+          $ref: \"#/components/schemas/LinkUrl\"\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        invoiceId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор счёта удержания.\n+        price:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        referralGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        referralName:\n+          type: string\n+          nullable: true\n+          maxLength: 120\n+          description: Имя реферала. `null`, если не указано.\n+        referralId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        type:\n+          type: string\n+          enum: [referralDeduction]\n+\n+    RefillNotification:\n+      type: object\n+      required: [balance, createdAt, id, invoiceId, sum, type]\n+      description: Пользователь пополнил баланс.\n+      properties:\n+        balance:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        invoiceId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор счёта пополнения.\n+        sum:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        type:\n+          type: string\n+          enum: [refill]\n+\n+    SaleNotification:\n+      type: object\n+      required: [balance, createdAt, entity, entitySlug, entityName, entityUrl, gift, id, invoiceId, message, price, purchaserGender, purchaserId, purchaserName, referral, type]\n+      description: У пользователя совершена покупка.\n+      properties:\n+        balance:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        entity:\n+          $ref: \"#/components/schemas/NotificationEntity\"\n+        entitySlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        entityName:\n+          $ref: \"#/components/schemas/Title\"\n+        entityUrl:\n+          $ref: \"#/components/schemas/LinkUrl\"\n+        gift:\n+          type: string\n+          nullable: true\n+          maxLength: 16\n+          pattern: \"^(0|[1-9][0-9]{0,12})(\\\\.[0-9]{1,2})?$\"\n+          description: |\n+            Сумма подарка в рублях. `null`, если покупка сделана не в подарок.\n+            Может быть `\"0\"`.\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        invoiceId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор счёта продажи.\n+        message:\n+          type: string\n+          nullable: true\n+          maxLength: 5000\n+          description: Сообщение покупателя. `null`, если сообщения нет.\n+        price:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        purchaserGender:\n+          $ref: \"#/components/schemas/GenderCode\"\n+        purchaserId:\n+          $ref: \"#/components/schemas/AccountId\"\n+        purchaserName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        referral:\n+          type: boolean\n+          description: \"`true`, если продажа совершена через реферальную программу.\"\n+        type:\n+          type: string\n+          enum: [sale]\n+\n+    SalePartnerNotification:\n+      type: object\n+      required: [balance, bookName, bookSlug, createdAt, id, invoiceId, price, type]\n+      description: Пользователь получил партнёрскую выплату за книгу.\n+      properties:\n+        balance:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        bookName:\n+          $ref: \"#/components/schemas/Title\"\n+        bookSlug:\n+          $ref: \"#/components/schemas/Slug\"\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        invoiceId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор счёта платежа.\n+        price:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        type:\n+          type: string\n+          enum: [salePartner]\n+\n+    SaleRefundNotification:\n+      type: object\n+      required: [balance, createdAt, description, id, invoiceId, invoiceToRefundId, price, type]\n+      description: Возврат по продаже (уведомление для продавца).\n+      properties:\n+        balance:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        description:\n+          type: string\n+          nullable: true\n+          maxLength: 5000\n+          description: Причина возврата. `null`, если не указана.\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        invoiceId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор счёта возврата.\n+        invoiceToRefundId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор исходного счёта, по которому сделан возврат.\n+        price:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        type:\n+          type: string\n+          enum: [saleRefund]\n+\n+    BorderSalesNotification:\n+      type: object\n+      required: [count, balance, createdAt, id, invoiceId, price, entity, paymentCode, type]\n+      description: Начислена выплата за зарубежные продажи.\n+      properties:\n+        count:\n+          type: integer\n+          format: int32\n+          minimum: 0\n+          maximum: 1000000\n+          description: Число продаж, вошедших в выплату.\n+        balance:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        createdAt:\n+          $ref: \"#/components/schemas/NotificationTime\"\n+        id:\n+          $ref: \"#/components/schemas/NotificationId\"\n+        invoiceId:\n+          type: integer\n+          format: int64\n+          minimum: 1\n+          description: Идентификатор счёта платежа.\n+        price:\n+          $ref: \"#/components/schemas/RubAmount\"\n+        entity:\n+          type: string\n+          enum: [borderSales]\n+        paymentCode:\n+          type: string\n+          nullable: true\n+          maxLength: 64\n+          description: Код платежа. `null`, если его нет.\n+        type:\n+          type: string\n+          enum: [borderSales]\n+\n+    TopicSummary:\n+      type: object\n+      required: [topicId, displayName, bookCount, imageUrl]\n+      description: |\n+        Карточка темы. `bookCount` и `imageUrl` присутствуют всегда.\n+      properties:\n+        topicId:\n+          $ref: \"#/components/schemas/Id\"\n+        displayName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        bookCount:\n+          $ref: \"#/components/schemas/BookCount\"\n+        imageUrl:\n+          $ref: \"#/components/schemas/ImageUrl\"\n+\n+    BookCount:\n+      type: integer\n+      format: int32\n+      minimum: 0\n+      maximum: 1000000\n+      description: |\n+        Число книг в группе, доступных текущему пользователю.\n+    BookCardSummary:\n+      type: object\n+      required: [bookId, title, coverImageUrl, previewCoverImageUrl, authors]\n+      description: |\n+        Карточка книги. `previewCoverImageUrl` — небольшая обложка\n+        для этой карточки. `coverImageUrl` — полная обложка той же книги.\n+      properties:\n+        bookId:\n+          $ref: \"#/components/schemas/Id\"\n+        title:\n+          $ref: \"#/components/schemas/Title\"\n+        coverImageUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/ImageUrl\"\n+          description: Полная обложка книги.\n+        previewCoverImageUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/ImageUrl\"\n+          description: |\n+            Небольшая обложка для карточки книги. Карточка показывает её\n+            в рамке не больше 200×300 логических пикселей. Файл имеет\n+            размер 600×900 пикселей — трёхкратный размер этой рамки.\n+        authors:\n+          type: array\n+          minItems: 1\n+          maxItems: 10\n+          description: Авторы книги в порядке их показа на карточке.\n+          items:\n+            $ref: \"#/components/schemas/AuthorSnapshot\"\n+        textEdition:\n+          $ref: \"#/components/schemas/TextEdition\"\n+        audioEdition:\n+          $ref: \"#/components/schemas/AudioEdition\"\n+\n+    Book:\n+      type: object\n+      required:\n+        - bookId\n+        - title\n+        - slug\n+        - coverImageUrl\n+        - authors\n+        - annotation\n+        - minimumAgeYears\n+        - maximumAgeYears\n+        - tags\n+        - viewCount\n+        - commentCount\n+        - textUpdateCount\n+      properties:\n+        bookId:\n+          allOf:\n+            - $ref: \"#/components/schemas/Id\"\n+          description: |\n+            Идентификатор книги. Совпадает с `bookId` в карточках,\n+            истории чтения и уведомлениях.\n+        title:\n+          $ref: \"#/components/schemas/Title\"\n+        slug:\n+          $ref: \"#/components/schemas/Slug\"\n+        coverImageUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/ImageUrl\"\n+          description: Обложка книги.\n+        authors:\n+          type: array\n+          minItems: 1\n+          maxItems: 10\n+          description: Авторы книги в порядке их показа.\n+          items:\n+            $ref: \"#/components/schemas/AuthorSnapshot\"\n+        annotation:\n+          type: string\n+          minLength: 1\n+          maxLength: 8000\n+          description: Аннотация книги.\n+        minimumAgeYears:\n+          $ref: \"#/components/schemas/AgeYears\"\n+        maximumAgeYears:\n+          $ref: \"#/components/schemas/AgeYears\"\n+        tags:\n+          type: array\n+          maxItems: 20\n+          description: |\n+            Теги книги в порядке их показа. `tagId` совпадает\n+            с `ListTags` и `ListPopularTags`. Пустой список означает,\n+            что у книги нет тегов.\n+          items:\n+            $ref: \"#/components/schemas/Tag\"\n+        cycle:\n+          $ref: \"#/components/schemas/CycleSnapshot\"\n+        viewCount:\n+          type: integer\n+          format: int32\n+          minimum: 0\n+          maximum: 1000000000\n+          description: |\n+            Число просмотров книги. `0` означает, что просмотров ещё не было.\n+        commentCount:\n+          type: integer\n+          format: int32\n+          minimum: 0\n+          maximum: 10000000\n+          description: |\n+            Число комментариев к книге. `0` означает, что комментариев нет.\n+        textUpdateCount:\n+          type: integer\n+          format: int32\n+          minimum: 0\n+          maximum: 100000\n+          description: |\n+            Число обновлений текста книги. `0` означает, что текст\n+            ещё не обновлялся.\n+        textEdition:\n+          $ref: \"#/components/schemas/TextEdition\"\n+        audioEdition:\n+          $ref: \"#/components/schemas/AudioEdition\"\n+\n+    CycleSnapshot:\n+      type: object\n+      required: [cycleId, title, position]\n+      description: |\n+        Копия данных цикла, в который входит книга, чтобы экран книги\n+        показал его без дополнительного запроса. `cycleId` совпадает\n+        с `cycleId` в `GetCyclesHomeList`. Актуальное название хранится\n+        у самого цикла.\n+      properties:\n+        cycleId:\n+          allOf:\n+            - $ref: \"#/components/schemas/Id\"\n+          description: Идентификатор цикла.\n+        title:\n+          $ref: \"#/components/schemas/Title\"\n+        position:\n+          type: integer\n+          format: int32\n+          minimum: 1\n+          maximum: 500\n+          description: Номер этой книги в цикле, начиная с 1.\n+\n+    CycleSummary:\n+      type: object\n+      required: [cycleId, title, coverImageUrl, previewCoverImageUrl, minimumAgeYears, maximumAgeYears, topics, bookCount]\n+      description: |\n+        Карточка цикла. `previewCoverImageUrl` — небольшая обложка\n+        для этой карточки. `coverImageUrl` — полная обложка того же цикла.\n+      properties:\n+        cycleId:\n+          $ref: \"#/components/schemas/Id\"\n+        title:\n+          $ref: \"#/components/schemas/Title\"\n+        coverImageUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/ImageUrl\"\n+          description: Полная обложка цикла.\n+        previewCoverImageUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/ImageUrl\"\n+          description: |\n+            Небольшая обложка для карточки цикла. Карточка показывает её\n+            в рамке не больше 200×300 логических пикселей. Файл имеет\n+            размер 600×900 пикселей — трёхкратный размер этой рамки.\n+        minimumAgeYears:\n+          $ref: \"#/components/schemas/AgeYears\"\n+        maximumAgeYears:\n+          $ref: \"#/components/schemas/AgeYears\"\n+        topics:\n+          type: array\n+          maxItems: 10\n+          description: |\n+            Темы цикла в порядке их показа. `topicId` совпадает\n+            с `ListTopics`. Пустой список означает, что у цикла нет тем.\n+          items:\n+            $ref: \"#/components/schemas/TopicSnapshot\"\n+        cycleAuthor:\n+          allOf:\n+            - $ref: \"#/components/schemas/AuthorSnapshot\"\n+          description: |\n+            Автор цикла. Отсутствует, если у цикла нет автора.\n+        bookCount:\n+          $ref: \"#/components/schemas/BookCount\"\n+\n+    AgeYears:\n+      type: integer\n+      format: int32\n+      minimum: 0\n+      maximum: 18\n+      description: |\n+        Граница возрастного диапазона в годах (включительно).\n+        `maximumAgeYears` не меньше `minimumAgeYears`.\n+    ReadingProgressSummary:\n+      oneOf:\n+        - $ref: \"#/components/schemas/TextReadingProgressSummary\"\n+        - $ref: \"#/components/schemas/AudioReadingProgressSummary\"\n+      discriminator:\n+        propertyName: format\n+        mapping:\n+          text: \"#/components/schemas/TextReadingProgressSummary\"\n+          audio: \"#/components/schemas/AudioReadingProgressSummary\"\n+      description: |\n+        Книга из истории чтения текущего пользователя и позиция, на которой\n+        он остановился. Набор полей зависит от `format`.\n+\n+    TextReadingProgressSummary:\n+      type: object\n+      required: [bookId, title, coverImageUrl, previewCoverImageUrl, format, displayCurrentPage, displayPageCount, progressPercent, lastReadAt]\n+      description: |\n+        Текстовая книга из истории чтения и страница, на которой\n+        пользователь остановился. `previewCoverImageUrl` — небольшая\n+        обложка для этой карточки. `coverImageUrl` — полная обложка\n+        той же книги.\n+      properties:\n+        bookId:\n+          allOf:\n+            - $ref: \"#/components/schemas/Id\"\n+          description: Книга, к которой относится прогресс.\n+        title:\n+          $ref: \"#/components/schemas/Title\"\n+        coverImageUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/ImageUrl\"\n+          description: Полная обложка книги.\n+        previewCoverImageUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/ImageUrl\"\n+          description: |\n+            Небольшая обложка для карточки в истории чтения. Карточка\n+            показывает её в рамке не больше 200×300 логических пикселей.\n+            Файл имеет размер 600×900 пикселей — трёхкратный размер\n+            этой рамки.\n+        format:\n+          type: string\n+          enum: [text]\n+        displayCurrentPage:\n+          type: integer\n+          format: int32\n+          minimum: 1\n+          maximum: 10000\n+          description: Текущая страница, которую клиент показывает на карточке.\n+        displayPageCount:\n+          type: integer\n+          format: int32\n+          minimum: 1\n+          maximum: 10000\n+          description: Число страниц в книге, которое клиент показывает на карточке.\n+        progressPercent:\n+          type: integer\n+          format: int32\n+          minimum: 0\n+          maximum: 100\n+          description: |\n+            Доля книги, которую пользователь уже прочитал, в целых\n+            процентах. Клиент показывает значение со знаком процента:\n+            `50` отображается как «50%». `0` — книга только начата.\n+          example: 50\n+        lastReadAt:\n+          type: string\n+          format: date-time\n+          description: |\n+            Время, когда пользователь последний раз читал книгу (UTC).\n+            История чтения отсортирована по этому полю по убыванию.\n+\n+    AudioReadingProgressSummary:\n+      type: object\n+      required: [bookId, title, coverImageUrl, previewCoverImageUrl, format, positionSeconds, durationSeconds, progressPercent, lastReadAt]\n+      description: |\n+        Аудиокнига из истории чтения и позиция воспроизведения, на которой\n+        пользователь остановился. `previewCoverImageUrl` — небольшая\n+        обложка для этой карточки. `coverImageUrl` — полная обложка\n+        той же книги.\n+      properties:\n+        bookId:\n+          allOf:\n+            - $ref: \"#/components/schemas/Id\"\n+          description: Книга, к которой относится прогресс.\n+        title:\n+          $ref: \"#/components/schemas/Title\"\n+        coverImageUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/ImageUrl\"\n+          description: Полная обложка книги.\n+        previewCoverImageUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/ImageUrl\"\n+          description: |\n+            Небольшая обложка для карточки в истории чтения. Карточка\n+            показывает её в рамке не больше 200×300 логических пикселей.\n+            Файл имеет размер 600×900 пикселей — трёхкратный размер\n+            этой рамки.\n+        format:\n+          type: string\n+          enum: [audio]\n+        positionSeconds:\n+          type: integer\n+          format: int32\n+          minimum: 0\n+          maximum: 200000\n+          description: Позиция воспроизведения в секундах.\n+        durationSeconds:\n+          type: integer\n+          format: int32\n+          minimum: 1\n+          maximum: 200000\n+          description: Длительность записи в секундах.\n+        progressPercent:\n+          type: integer\n+          format: int32\n+          minimum: 0\n+          maximum: 100\n+          description: |\n+            Доля записи, которую пользователь уже прослушал, в целых\n+            процентах. Клиент показывает значение со знаком процента:\n+            `35` отображается как «35%». `0` — запись только начата.\n+          example: 35\n+        lastReadAt:\n+          type: string\n+          format: date-time\n+          description: |\n+            Время, когда пользователь последний раз слушал книгу (UTC).\n+            История чтения отсортирована по этому полю по убыванию.\n+\n+    Tag:\n+      type: object\n+      required: [tagId, displayName]\n+      properties:\n+        tagId:\n+          $ref: \"#/components/schemas/Id\"\n+        displayName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+\n+    Banner:\n+      type: object\n+      required: [bannerId, displayName, imageUrl]\n+      description: |\n+        Баннер. `displayName` — подпись на изображении баннера.\n+        `linkUrl` отсутствует, если у баннера нет ссылки.\n+      properties:\n+        bannerId:\n+          $ref: \"#/components/schemas/Id\"\n+        displayName:\n+          $ref: \"#/components/schemas/DisplayName\"\n+        imageUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/ImageUrl\"\n+          description: |\n+            Изображение баннера. Баннер показывает его в рамке не больше\n+            312×214 логических пикселей. Файл имеет размер 936×642\n+            пикселей — трёхкратный размер этой рамки.\n+        linkUrl:\n+          allOf:\n+            - $ref: \"#/components/schemas/LinkUrl\"\n+          description: |\n+            Ссылка баннера: абсолютный HTTPS URL или путь страницы\n+            сайта. Может содержать query-строку, например\n+            `/books?tag=приключения`.\n+\n+    ListPopularTagsResponse:\n+      type: object\n+      required: [currentPage, items, total, perPage]\n+      description: |\n+        Страница популярных тегов для главного экрана.\n+      properties:\n+        currentPage:\n+          $ref: \"#/components/schemas/PaginationPage\"\n+        items:\n+          type: array\n+          maxItems: 25\n+          items:\n+            $ref: \"#/components/schemas/Tag\"\n+        total:\n+          $ref: \"#/components/schemas/PaginationTotal\"\n+        perPage:\n+          $ref: \"#/components/schemas/PaginationPerPage\"\n+\n+    ListTagsResponse:\n+      type: object\n+      required: [currentPage, items, total, perPage]\n+      description: |\n+        Страница тегов в порядке возрастания `tagId`.\n+      properties:\n+        currentPage:\n+          $ref: \"#/components/schemas/PaginationPage\"\n+        items:\n+          type: array\n+          maxItems: 25\n+          items:\n+            $ref: \"#/components/schemas/Tag\"\n+        total:\n+          $ref: \"#/components/schemas/PaginationTotal\"\n+        perPage:\n+          $ref: \"#/components/schemas/PaginationPerPage\"\n+\n+    ListReadingProgressResponse:\n+      type: object\n+      required: [currentPage, items, total, perPage]\n+      description: |\n+        История чтения текущего пользователя, от последней\n+        прочитанной или прослушанной книги к более ранним.\n+      properties:\n+        currentPage:\n+          $ref: \"#/components/schemas/PaginationPage\"\n+        items:\n+          type: array\n+          maxItems: 25\n+          items:\n+            $ref: \"#/components/schemas/ReadingProgressSummary\"\n+        total:\n+          $ref: \"#/components/schemas/PaginationTotal\"\n+        perPage:\n+          $ref: \"#/components/schemas/PaginationPerPage\"\n+\n+    GetSliderResponse:\n+      type: object\n+      required: [currentPage, items, total, perPage]\n+      description: |\n+        Страница карусели книг. Формат одинаков для `topFree`, `recommended`\n+        и `topNew`.\n+      properties:\n+        currentPage:\n+          $ref: \"#/components/schemas/PaginationPage\"\n+        items:\n+          type: array\n+          maxItems: 25\n+          description: Карточки книг в порядке их показа в карусели.\n+          items:\n+            $ref: \"#/components/schemas/BookCardSummary\"\n+        total:\n+          $ref: \"#/components/schemas/PaginationTotal\"\n+        perPage:\n+          $ref: \"#/components/schemas/PaginationPerPage\"\n+\n+    ListTopicsResponse:\n+      type: object\n+      required: [currentPage, items, total, perPage]\n+      description: |\n+        Страница карточек тем для главного экрана.\n+      properties:\n+        currentPage:\n+          $ref: \"#/components/schemas/PaginationPage\"\n+        items:\n+          type: array\n+          maxItems: 25\n+          items:\n+            $ref: \"#/components/schemas/TopicSummary\"\n+        total:\n+          $ref: \"#/components/schemas/PaginationTotal\"\n+        perPage:\n+          $ref: \"#/components/schemas/PaginationPerPage\"\n+\n+    GetCyclesHomeListResponse:\n+      type: object\n+      required: [currentPage, items, total, perPage]\n+      description: |\n+        Страница карточек циклов для главного экрана.\n+      properties:\n+        currentPage:\n+          $ref: \"#/components/schemas/PaginationPage\"\n+        items:\n+          type: array\n+          maxItems: 25\n+          description: Карточки циклов в порядке их показа.\n+          items:\n+            $ref: \"#/components/schemas/CycleSummary\"\n+        total:\n+          $ref: \"#/components/schemas/PaginationTotal\"\n+        perPage:\n+          $ref: \"#/components/schemas/PaginationPerPage\"\n+\n+    ListBannersResponse:\n+      type: object\n+      required: [currentPage, items, total, perPage]\n+      description: |\n+        Страница баннеров одного типа.\n+      properties:\n+        currentPage:\n+          $ref: \"#/components/schemas/PaginationPage\"\n+        items:\n+          type: array\n+          maxItems: 25\n+          items:\n+            $ref: \"#/components/schemas/Banner\"\n+        total:\n+          $ref: \"#/components/schemas/PaginationTotal\"\n+        perPage:\n+          $ref: \"#/components/schemas/PaginationPerPage\"\n",
+      "changes": {
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/popular-tags",
+            "operationId": "ListPopularTags",
+            "tag": "Home",
+            "summary": "Список популярных тегов",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/tags",
+            "operationId": "ListTags",
+            "tag": "Home",
+            "summary": "Список тегов",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/reading-progress",
+            "operationId": "ListReadingProgress",
+            "tag": "Home",
+            "summary": "История чтения",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/slider",
+            "operationId": "GetSlider",
+            "tag": "Home",
+            "summary": "Получить карусель книг",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/topics",
+            "operationId": "ListTopics",
+            "tag": "Home",
+            "summary": "Список тем",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/cycles/home-list",
+            "operationId": "GetCyclesHomeList",
+            "tag": "Home",
+            "summary": "Список циклов на главном экране",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/banners",
+            "operationId": "ListBanners",
+            "tag": "Home",
+            "summary": "Список баннеров",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/books/{bookId}",
+            "operationId": "GetBook",
+            "tag": "Books",
+            "summary": "Получить книгу",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/user",
+            "operationId": "GetUser",
+            "tag": "User",
+            "summary": "Получить текущего пользователя",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/notifications/counters",
+            "operationId": "GetNotificationCounters",
+            "tag": "Notifications",
+            "summary": "Получить счётчики уведомлений",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/notifications/book",
+            "operationId": "ListBookNotifications",
+            "tag": "Notifications",
+            "summary": "Список книжных уведомлений",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/notifications/common",
+            "operationId": "ListCommonNotifications",
+            "tag": "Notifications",
+            "summary": "Список общих уведомлений",
+            "status": "added",
+            "parts": []
+          },
+          {
+            "method": "GET",
+            "path": "/notifications/financial",
+            "operationId": "ListFinancialNotifications",
+            "tag": "Notifications",
+            "summary": "Список финансовых уведомлений",
+            "status": "added",
+            "parts": []
+          }
+        ],
+        "schemas": [
+          {
+            "name": "AcceptContestNotification",
+            "status": "added",
+            "fieldCount": 8,
+            "parts": []
+          },
+          {
+            "name": "AcceptInvitationNotification",
+            "status": "added",
+            "fieldCount": 8,
+            "parts": []
+          },
+          {
+            "name": "AccountId",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "AddBookToSelectionNotification",
+            "status": "added",
+            "fieldCount": 8,
+            "parts": []
+          },
+          {
+            "name": "AddQuoteNotification",
+            "status": "added",
+            "fieldCount": 7,
+            "parts": []
+          },
+          {
+            "name": "AgeYears",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "ApproveParticipantNotification",
+            "status": "added",
+            "fieldCount": 10,
+            "parts": []
+          },
+          {
+            "name": "AudioEdition",
+            "status": "added",
+            "fieldCount": 5,
+            "parts": []
+          },
+          {
+            "name": "AudioReadingProgressSummary",
+            "status": "added",
+            "fieldCount": 9,
+            "parts": []
+          },
+          {
+            "name": "AudiobookUpdateNotification",
+            "status": "added",
+            "fieldCount": 12,
+            "parts": []
+          },
+          {
+            "name": "AuthorSnapshot",
+            "status": "added",
+            "fieldCount": 3,
+            "parts": []
+          },
+          {
+            "name": "BalanceOutputNotification",
+            "status": "added",
+            "fieldCount": 8,
+            "parts": []
+          },
+          {
+            "name": "Banner",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "BlogUpdateNotification",
+            "status": "added",
+            "fieldCount": 9,
+            "parts": []
+          },
+          {
+            "name": "Book",
+            "status": "added",
+            "fieldCount": 15,
+            "parts": []
+          },
+          {
+            "name": "BookCardSummary",
+            "status": "added",
+            "fieldCount": 7,
+            "parts": []
+          },
+          {
+            "name": "BookCount",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "BookCreateNotification",
+            "status": "added",
+            "fieldCount": 10,
+            "parts": []
+          },
+          {
+            "name": "BookNotification",
+            "status": "added",
+            "fieldCount": 5,
+            "parts": []
+          },
+          {
+            "name": "BookPresentNotification",
+            "status": "added",
+            "fieldCount": 10,
+            "parts": []
+          },
+          {
+            "name": "BookUpdateNotification",
+            "status": "added",
+            "fieldCount": 12,
+            "parts": []
+          },
+          {
+            "name": "BorderSalesNotification",
+            "status": "added",
+            "fieldCount": 9,
+            "parts": []
+          },
+          {
+            "name": "ChangeBookStatusNotification",
+            "status": "added",
+            "fieldCount": 13,
+            "parts": []
+          },
+          {
+            "name": "CommentNotification",
+            "status": "added",
+            "fieldCount": 13,
+            "parts": []
+          },
+          {
+            "name": "CommentReplyNotification",
+            "status": "added",
+            "fieldCount": 15,
+            "parts": []
+          },
+          {
+            "name": "CommonNotification",
+            "status": "added",
+            "fieldCount": 23,
+            "parts": []
+          },
+          {
+            "name": "CycleSnapshot",
+            "status": "added",
+            "fieldCount": 3,
+            "parts": []
+          },
+          {
+            "name": "CycleSummary",
+            "status": "added",
+            "fieldCount": 9,
+            "parts": []
+          },
+          {
+            "name": "DiscountBeginNotification",
+            "status": "added",
+            "fieldCount": 13,
+            "parts": []
+          },
+          {
+            "name": "DisplayName",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "DonateBookAccrualNotification",
+            "status": "added",
+            "fieldCount": 11,
+            "parts": []
+          },
+          {
+            "name": "DonateBookDebitNotification",
+            "status": "added",
+            "fieldCount": 8,
+            "parts": []
+          },
+          {
+            "name": "EditionDiscount",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "EditionStatus",
+            "status": "added",
+            "fieldCount": 2,
+            "parts": []
+          },
+          {
+            "name": "Error",
+            "status": "added",
+            "fieldCount": 3,
+            "parts": []
+          },
+          {
+            "name": "FinancialNotification",
+            "status": "added",
+            "fieldCount": 11,
+            "parts": []
+          },
+          {
+            "name": "GenderCode",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "GetCyclesHomeListResponse",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "GetSliderResponse",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "Id",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "ImageUrl",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "InviteAuthorNotification",
+            "status": "added",
+            "fieldCount": 11,
+            "parts": []
+          },
+          {
+            "name": "InviteCoAuthorNotification",
+            "status": "added",
+            "fieldCount": 11,
+            "parts": []
+          },
+          {
+            "name": "InviteNotification",
+            "status": "added",
+            "fieldCount": 9,
+            "parts": []
+          },
+          {
+            "name": "InvitePartnerNotification",
+            "status": "added",
+            "fieldCount": 11,
+            "parts": []
+          },
+          {
+            "name": "LinkUrl",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "ListBannersResponse",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "ListBookNotificationsResponse",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "ListCommonNotificationsResponse",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "ListFinancialNotificationsResponse",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "ListPopularTagsResponse",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "ListReadingProgressResponse",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "ListTagsResponse",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "ListTopicsResponse",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "LoyaltyNotification",
+            "status": "added",
+            "fieldCount": 8,
+            "parts": []
+          },
+          {
+            "name": "MailingNotification",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "NotificationCounters",
+            "status": "added",
+            "fieldCount": 2,
+            "parts": []
+          },
+          {
+            "name": "NotificationEntity",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "NotificationId",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "NotificationTime",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "PaginationPage",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "PaginationPerPage",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "PaginationTotal",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "PartnerRoyaltyNotification",
+            "status": "added",
+            "fieldCount": 12,
+            "parts": []
+          },
+          {
+            "name": "Price",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "PurchaseNotification",
+            "status": "added",
+            "fieldCount": 10,
+            "parts": []
+          },
+          {
+            "name": "PurchaseRefundNotification",
+            "status": "added",
+            "fieldCount": 8,
+            "parts": []
+          },
+          {
+            "name": "ReadingProgressSummary",
+            "status": "added",
+            "fieldCount": 2,
+            "parts": []
+          },
+          {
+            "name": "ReferralDeductionNotification",
+            "status": "added",
+            "fieldCount": 13,
+            "parts": []
+          },
+          {
+            "name": "RefillNotification",
+            "status": "added",
+            "fieldCount": 6,
+            "parts": []
+          },
+          {
+            "name": "RejectContestNotification",
+            "status": "added",
+            "fieldCount": 9,
+            "parts": []
+          },
+          {
+            "name": "RejectInvitationNotification",
+            "status": "added",
+            "fieldCount": 8,
+            "parts": []
+          },
+          {
+            "name": "RejectParticipantNotification",
+            "status": "added",
+            "fieldCount": 10,
+            "parts": []
+          },
+          {
+            "name": "RoleName",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "RubAmount",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "SaleNotification",
+            "status": "added",
+            "fieldCount": 16,
+            "parts": []
+          },
+          {
+            "name": "SalePartnerNotification",
+            "status": "added",
+            "fieldCount": 8,
+            "parts": []
+          },
+          {
+            "name": "SaleRefundNotification",
+            "status": "added",
+            "fieldCount": 8,
+            "parts": []
+          },
+          {
+            "name": "Slug",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "SubscribeNotification",
+            "status": "added",
+            "fieldCount": 7,
+            "parts": []
+          },
+          {
+            "name": "Tag",
+            "status": "added",
+            "fieldCount": 2,
+            "parts": []
+          },
+          {
+            "name": "TechSupportAnswerNotification",
+            "status": "added",
+            "fieldCount": 5,
+            "parts": []
+          },
+          {
+            "name": "TechSupportTicketNotification",
+            "status": "added",
+            "fieldCount": 10,
+            "parts": []
+          },
+          {
+            "name": "TextEdition",
+            "status": "added",
+            "fieldCount": 5,
+            "parts": []
+          },
+          {
+            "name": "TextReadingProgressSummary",
+            "status": "added",
+            "fieldCount": 9,
+            "parts": []
+          },
+          {
+            "name": "Title",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "TopicSnapshot",
+            "status": "added",
+            "fieldCount": 2,
+            "parts": []
+          },
+          {
+            "name": "TopicSummary",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "UnreadCount",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "User",
+            "status": "added",
+            "fieldCount": 15,
+            "parts": []
+          },
+          {
+            "name": "UserDocumentReadyNotification",
+            "status": "added",
+            "fieldCount": 6,
+            "parts": []
+          },
+          {
+            "name": "UserPseudonym",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          },
+          {
+            "name": "UserRole",
+            "status": "added",
+            "fieldCount": 4,
+            "parts": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "BannerType",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "BookId",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "FieldMask",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "Filter",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "Page",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "PerPage",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "SliderType",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          }
+        ],
+        "responses": [
+          {
+            "name": "InvalidArgument",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "NotFound",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          },
+          {
+            "name": "Unauthenticated",
+            "status": "added",
+            "fieldCount": 0,
+            "parts": []
+          }
+        ]
+      }
+    },
+    {
+      "hash": "7cbc1118fd5008d1bd35dea32b9165098e0327cd",
+      "shortHash": "7cbc111",
+      "author": "Aleksey",
+      "email": "kihibu@mail.ru",
+      "date": "2026-12-17T19:31:34+02:00",
+      "subject": "Доработано описание",
+      "additions": 2,
+      "deletions": 5,
+      "diff": "diff --git a/openapi.yaml b/openapi.yaml\nindex ad88ed5..f45f555 100644\n--- a/openapi.yaml\n+++ b/openapi.yaml\n@@ -422,7 +422,7 @@ paths:\n       operationId: ListBanners\n       summary: Список баннеров\n       description: |\n-        Возвращает одну страницу баннеров для главного экрана. Параметр\n+        Возвращает список баннеров для главного экрана. Параметр\n         `type` выбирает набор баннеров: `characters` — карусель любимых\n         героев. Баннеры в `items` идут в порядке их показа. `linkUrl`\n         — ссылка баннера на страницу сайта или тот же адрес с\n@@ -544,10 +544,7 @@ paths:\n       operationId: GetUser\n       summary: Получить текущего пользователя\n       description: |\n-        Возвращает учётную запись пользователя, определённого по\n-        bearer-токену. Поля, допускающие `null`, всегда присутствуют в ответе\n-        и равны `null`, если значение не задано. `balance` — сумма в рублях\n-        в виде десятичной строки; может быть `\"0\"`.\n+        Возвращает учётную запись пользователя.\n \n         `fieldMask` называет поля верхнего уровня. `pseudonymList` и `roles`\n         возвращаются целиком; путь внутрь них — ошибка `invalidArgument`.\n",
+      "changes": {
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/banners",
+            "operationId": "ListBanners",
+            "tag": "Home",
+            "summary": "Список баннеров",
+            "status": "modified",
+            "parts": [
+              {
+                "kind": "description",
+                "status": "modified",
+                "before": "Возвращает одну страницу баннеров для главного экрана. Параметр\n`type` выбирает набор баннеров: `characters` — карусель любимых\nгероев. Баннеры в `items` идут в порядке их показа. `linkUrl`\n— ссылка баннера на страницу сайта или тот же адрес с\nquery-строкой; поле отсутствует, если ссылки нет.\n\nЕсли `type` не передан или имеет недопустимое значение, сервер\nвозвращает ошибку `invalidArgument` для `type`.\n",
+                "after": "Возвращает список баннеров для главного экрана. Параметр\n`type` выбирает набор баннеров: `characters` — карусель любимых\nгероев. Баннеры в `items` идут в порядке их показа. `linkUrl`\n— ссылка баннера на страницу сайта или тот же адрес с\nquery-строкой; поле отсутствует, если ссылки нет.\n\nЕсли `type` не передан или имеет недопустимое значение, сервер\nвозвращает ошибку `invalidArgument` для `type`.\n"
+              }
+            ]
+          },
+          {
+            "method": "GET",
+            "path": "/user",
+            "operationId": "GetUser",
+            "tag": "User",
+            "summary": "Получить текущего пользователя",
+            "status": "modified",
+            "parts": [
+              {
+                "kind": "description",
+                "status": "modified",
+                "before": "Возвращает учётную запись пользователя, определённого по\nbearer-токену. Поля, допускающие `null`, всегда присутствуют в ответе\nи равны `null`, если значение не задано. `balance` — сумма в рублях\nв виде десятичной строки; может быть `\"0\"`.\n\n`fieldMask` называет поля верхнего уровня. `pseudonymList` и `roles`\nвозвращаются целиком; путь внутрь них — ошибка `invalidArgument`.\n",
+                "after": "Возвращает учётную запись пользователя.\n\n`fieldMask` называет поля верхнего уровня. `pseudonymList` и `roles`\nвозвращаются целиком; путь внутрь них — ошибка `invalidArgument`.\n"
+              }
+            ]
+          }
+        ],
+        "schemas": [],
+        "parameters": [],
+        "responses": []
+      }
+    },
+    {
+      "hash": "93a0d227221223e6e8aa3d49c5a1bda17e484e6d",
+      "shortHash": "93a0d22",
+      "author": "Aleksey",
+      "email": "kihibu@mail.ru",
+      "date": "2026-12-17T19:33:27+02:00",
+      "subject": "Доработано описание summary",
+      "additions": 4,
+      "deletions": 4,
+      "diff": "diff --git a/openapi.yaml b/openapi.yaml\nindex f45f555..6436ca1 100644\n--- a/openapi.yaml\n+++ b/openapi.yaml\n@@ -198,7 +198,7 @@ paths:\n     get:\n       tags: [Home]\n       operationId: GetSlider\n-      summary: Получить карусель книг\n+      summary: Карусель книг\n       description: |\n         Параметр `type` выбирает карусель: `topFree`, `recommended` или\n         `topNew`.\n@@ -466,7 +466,7 @@ paths:\n     get:\n       tags: [Books]\n       operationId: GetBook\n-      summary: Получить книгу\n+      summary: Сущность книгу\n       description: |\n         Если книги нет или она недоступна текущему пользователю, сервер\n         возвращает `notFound`. Значение `bookId` меньше 1 — ошибка\n@@ -542,7 +542,7 @@ paths:\n     get:\n       tags: [User]\n       operationId: GetUser\n-      summary: Получить текущего пользователя\n+      summary: Текущий пользователя\n       description: |\n         Возвращает учётную запись пользователя.\n \n@@ -590,7 +590,7 @@ paths:\n     get:\n       tags: [Notifications]\n       operationId: GetNotificationCounters\n-      summary: Получить счётчики уведомлений\n+      summary: Счётчики уведомлений\n       description: |\n         Возвращает число непрочитанных книжных и общих уведомлений текущего\n         пользователя. Значение `0` означает, что непрочитанных уведомлений\n",
+      "changes": {
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/slider",
+            "operationId": "GetSlider",
+            "tag": "Home",
+            "summary": "Карусель книг",
+            "status": "modified",
+            "parts": [
+              {
+                "kind": "summary",
+                "status": "modified",
+                "before": "Получить карусель книг",
+                "after": "Карусель книг"
+              }
+            ]
+          },
+          {
+            "method": "GET",
+            "path": "/books/{bookId}",
+            "operationId": "GetBook",
+            "tag": "Books",
+            "summary": "Сущность книгу",
+            "status": "modified",
+            "parts": [
+              {
+                "kind": "summary",
+                "status": "modified",
+                "before": "Получить книгу",
+                "after": "Сущность книгу"
+              }
+            ]
+          },
+          {
+            "method": "GET",
+            "path": "/user",
+            "operationId": "GetUser",
+            "tag": "User",
+            "summary": "Текущий пользователя",
+            "status": "modified",
+            "parts": [
+              {
+                "kind": "summary",
+                "status": "modified",
+                "before": "Получить текущего пользователя",
+                "after": "Текущий пользователя"
+              }
+            ]
+          },
+          {
+            "method": "GET",
+            "path": "/notifications/counters",
+            "operationId": "GetNotificationCounters",
+            "tag": "Notifications",
+            "summary": "Счётчики уведомлений",
+            "status": "modified",
+            "parts": [
+              {
+                "kind": "summary",
+                "status": "modified",
+                "before": "Получить счётчики уведомлений",
+                "after": "Счётчики уведомлений"
+              }
+            ]
+          }
+        ],
+        "schemas": [],
+        "parameters": [],
+        "responses": []
+      }
+    }
+  ]
+}

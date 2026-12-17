@@ -1,0 +1,3177 @@
+openapi: 3.0.3
+info:
+  title: Kids
+  version: 1.0.0
+  description: |
+    Постраничный вывод. Методы, возвращающие списки, принимают параметры
+    `page` — номер страницы, начиная с 1 (по умолчанию 1), и `perPage` —
+    размер страницы от 5 до 25 (по умолчанию 20). Значение вне допустимого
+    диапазона — ошибка `invalidArgument`. Ответ содержит `items`,
+    `currentPage`, `perPage` и `total` — общее число элементов (может быть
+    `0`). `items` пуст, если элементов нет или `page` больше номера
+    последней страницы. Порядок элементов указан в описании каждого
+    метода и одинаков для всех страниц.
+
+    Идентификаторы. Все идентификаторы (`id`, `bookId`, `authorId`, `tagId`
+    и остальные поля `*Id`) — целые числа. Идентификатор уникален в своей
+    коллекции, не меняется и не используется повторно. Если объект удалён,
+    карточки и уведомления, которые на него указывают, сохраняют его
+    идентификатор и слаг (например, `bookId` и `bookSlug`).
+
+    Маски полей. Параметр `fieldMask` задаёт, какие поля вернуть в ответе.
+    Он нужен, когда клиенту нужна только часть ресурса: сервер включает
+    названные поля и опускает остальные. Каждый элемент — имя поля
+    верхнего уровня в camelCase (`nickname`, `title`). Параметр повторяется
+    по одному полю на значение. Путь внутрь поля (`authors.displayName`,
+    `roles.name`) не принимается. Без маски метод возвращает все поля.
+    Идентификатор ресурса возвращается всегда, даже если его нет в маске:
+    `id` у пользователя, `bookId` у книги. Неизвестное имя и вложенный путь —
+    ошибка `invalidArgument` для `fieldMask`.
+
+    `GET /user?fieldMask=nickname&fieldMask=balance` возвращает `id`, ник
+    и баланс. `GET /user?fieldMask=email&fieldMask=roles` возвращает `id`,
+    адрес почты и список ролей целиком.
+    `GET /books/501?fieldMask=title&fieldMask=authors` возвращает `bookId`,
+    название и авторов целиком.
+
+    Совместимость. Это версия 1. Новые необязательные поля, методы и типы
+    уведомлений добавляются в эту же версию, поэтому незнакомые поля
+    и значения `type` клиент должен игнорировать.
+
+servers:
+  - url: https://api.kids/v1
+security:
+  - bearerAuth: []
+    deviceId: []
+    appVersion: []
+    appPlatform: []
+    signature: []
+tags:
+  - name: Home
+    description: Методы для загрузки главного экрана.
+  - name: Books
+    description: Книги.
+  - name: User
+    description: Учётная запись пользователя.
+  - name: Notifications
+    description: Уведомления авторизованного пользователя и счётчики непрочитанных.
+
+paths:
+  /popular-tags:
+    get:
+      tags: [Home]
+      operationId: ListPopularTags
+      summary: Список популярных тегов
+      description: |
+        Возвращает популярные теги для карусели чипов на главном экране
+        в порядке их показа.
+
+        Популярные теги — подмножество каталога, который возвращает
+        `ListTags`; `tagId` в обоих методах совпадают.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Популярные теги для главного экрана.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListPopularTagsResponse"
+              example:
+                currentPage: 1
+                perPage: 20
+                total: 8
+                items:
+                  - tagId: 11
+                    displayName: Сказки
+                  - tagId: 12
+                    displayName: На ночь
+                  - tagId: 13
+                    displayName: Аудио
+                  - tagId: 14
+                    displayName: На 5 минут
+                  - tagId: 15
+                    displayName: Учимся и узнаём
+                  - tagId: 16
+                    displayName: Приключения
+                  - tagId: 17
+                    displayName: Стихи
+                  - tagId: 18
+                    displayName: Для малышей
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /tags:
+    get:
+      tags: [Home]
+      operationId: ListTags
+      summary: Список тегов
+      description: |
+        Возвращает каталог всех тегов в порядке возрастания `tagId`.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Страница тегов.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListTagsResponse"
+              example:
+                currentPage: 1
+                perPage: 20
+                total: 8
+                items:
+                  - tagId: 11
+                    displayName: Сказки
+                  - tagId: 12
+                    displayName: На ночь
+                  - tagId: 13
+                    displayName: Аудио
+                  - tagId: 14
+                    displayName: На 5 минут
+                  - tagId: 15
+                    displayName: Учимся и узнаём
+                  - tagId: 16
+                    displayName: Приключения
+                  - tagId: 17
+                    displayName: Стихи
+                  - tagId: 18
+                    displayName: Для малышей
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /reading-progress:
+    get:
+      tags: [Home]
+      operationId: ListReadingProgress
+      summary: История чтения
+      description: |
+        Возвращает книги, которые текущий пользователь недавно читал или
+        слушал, вместе с позицией, на которой он остановился. Сортировка —
+        по убыванию времени последнего чтения или прослушивания.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: История чтения текущего пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListReadingProgressResponse"
+              example:
+                currentPage: 1
+                perPage: 20
+                total: 2
+                items:
+                  - bookId: 501
+                    title: Конек-горбунок
+                    coverImageUrl: https://cdn.litmarket.kids/covers/konek.jpg
+                    previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/konek.jpg
+                    format: text
+                    displayCurrentPage: 24
+                    displayPageCount: 48
+                    progressPercent: 50
+                    lastReadAt: "2026-11-28T19:40:00Z"
+                  - bookId: 505
+                    title: Моя чудная бабушка
+                    coverImageUrl: https://cdn.litmarket.kids/covers/grandma.jpg
+                    previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/grandma.jpg
+                    format: audio
+                    positionSeconds: 1260
+                    durationSeconds: 3600
+                    progressPercent: 35
+                    lastReadAt: "2026-11-26T08:15:00Z"
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /slider:
+    get:
+      tags: [Home]
+      operationId: GetSlider
+      summary: Карусель книг
+      description: |
+        Параметр `type` выбирает карусель: `topFree`, `recommended` или
+        `topNew`.
+
+        Если `type` не передан или имеет недопустимое значение, сервер
+        возвращает ошибку `invalidArgument` для `type`.
+      parameters:
+        - $ref: "#/components/parameters/SliderType"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Страница запрошенной карусели книг.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetSliderResponse"
+              examples:
+                topFree:
+                  summary: Бесплатные книги
+                  value:
+                    currentPage: 1
+                    perPage: 20
+                    total: 1
+                    items:
+                      - bookId: 505
+                        title: Моя чудная бабушка
+                        coverImageUrl: https://cdn.litmarket.kids/covers/grandma.jpg
+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/grandma.jpg
+                        authors:
+                          - authorId: 31
+                            displayName: Станислав Секретов
+                        textEdition:
+                          price: 149
+                        audioEdition:
+                          price: 100
+                recommended:
+                  summary: Рекомендации
+                  value:
+                    currentPage: 1
+                    perPage: 20
+                    total: 2
+                    items:
+                      - bookId: 505
+                        title: Моя чудная бабушка
+                        coverImageUrl: https://cdn.litmarket.kids/covers/grandma.jpg
+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/grandma.jpg
+                        authors:
+                          - authorId: 31
+                            displayName: Станислав Секретов
+                        textEdition:
+                          price: 149
+                        audioEdition:
+                          price: 100
+                      - bookId: 506
+                        title: Уна
+                        coverImageUrl: https://cdn.litmarket.kids/covers/una.jpg
+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/una.jpg
+                        authors:
+                          - authorId: 32
+                            displayName: Юлия Симбирская
+                        textEdition:
+                          price: 149
+                        audioEdition:
+                          price: 100
+                topNew:
+                  summary: Новые книги
+                  value:
+                    currentPage: 1
+                    perPage: 20
+                    total: 3
+                    items:
+                      - bookId: 502
+                        title: Моя чудная бабушка
+                        coverImageUrl: https://cdn.litmarket.kids/covers/new-left.jpg
+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/new-left.jpg
+                        authors:
+                          - authorId: 31
+                            displayName: Станислав Секретов
+                        textEdition:
+                          price: 149
+                        audioEdition:
+                          price: 100
+                      - bookId: 503
+                        title: Уна
+                        coverImageUrl: https://cdn.litmarket.kids/covers/new-center.jpg
+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/new-center.jpg
+                        authors:
+                          - authorId: 32
+                            displayName: Юлия Симбирская
+                        textEdition:
+                          price: 149
+                        audioEdition:
+                          price: 100
+                      - bookId: 504
+                        title: Конек-горбунок
+                        coverImageUrl: https://cdn.litmarket.kids/covers/new-right.jpg
+                        previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/new-right.jpg
+                        authors:
+                          - authorId: 32
+                            displayName: Юлия Симбирская
+                        textEdition:
+                          price: 149
+                        audioEdition:
+                          price: 100
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /topics:
+    get:
+      tags: [Home]
+      operationId: ListTopics
+      summary: Список тем
+      description: |
+        Возвращает карточки тем для карусели на главном экране.
+        Сортировка — по убыванию `bookCount`, при одинаковом числе книг —
+        по возрастанию `topicId`.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Карточки тем для главного экрана.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListTopicsResponse"
+              example:
+                currentPage: 1
+                perPage: 20
+                total: 6
+                items:
+                  - topicId: 11
+                    displayName: Сказки
+                    bookCount: 9320
+                    imageUrl: https://cdn.litmarket.kids/topics/tales.jpg
+                  - topicId: 20
+                    displayName: Рассказы
+                    bookCount: 8020
+                    imageUrl: https://cdn.litmarket.kids/topics/stories.jpg
+                  - topicId: 22
+                    displayName: Волшебство и магия
+                    bookCount: 4520
+                    imageUrl: https://cdn.litmarket.kids/topics/magic.jpg
+                  - topicId: 17
+                    displayName: Стихи
+                    bookCount: 1320
+                    imageUrl: https://cdn.litmarket.kids/topics/verse.jpg
+                  - topicId: 21
+                    displayName: Природа
+                    bookCount: 520
+                    imageUrl: https://cdn.litmarket.kids/topics/nature.jpg
+                  - topicId: 19
+                    displayName: Дружба
+                    bookCount: 320
+                    imageUrl: https://cdn.litmarket.kids/topics/friendship.jpg
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /cycles/home-list:
+    get:
+      tags: [Home]
+      operationId: GetCyclesHomeList
+      summary: Список циклов на главном экране
+      description: |
+        Возвращает карточки циклов для списка на главном экране
+        в порядке их показа. `cycleAuthor` отсутствует, если у
+        цикла нет автора.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Карточки циклов для главного экрана.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetCyclesHomeListResponse"
+              example:
+                currentPage: 1
+                perPage: 20
+                total: 2
+                items:
+                  - cycleId: 41
+                    title: Новое простоквашино
+                    coverImageUrl: https://cdn.litmarket.kids/covers/prostokvashino.jpg
+                    previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/prostokvashino.jpg
+                    minimumAgeYears: 3
+                    maximumAgeYears: 5
+                    topics:
+                      - topicId: 16
+                        displayName: Приключения
+                      - topicId: 19
+                        displayName: Дружба
+                    bookCount: 8
+                  - cycleId: 42
+                    title: Лапин
+                    coverImageUrl: https://cdn.litmarket.kids/covers/lapin.jpg
+                    previewCoverImageUrl: https://cdn.litmarket.kids/covers/preview/lapin.jpg
+                    minimumAgeYears: 3
+                    maximumAgeYears: 5
+                    topics:
+                      - topicId: 16
+                        displayName: Приключения
+                    cycleAuthor:
+                      authorId: 32
+                      displayName: Юлия Симбирская
+                    bookCount: 4
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /banners:
+    get:
+      tags: [Home]
+      operationId: ListBanners
+      summary: Список баннеров
+      description: |
+        Возвращает список баннеров для главного экрана. Параметр
+        `type` выбирает набор баннеров: `characters` — карусель любимых
+        героев. Баннеры в `items` идут в порядке их показа. `linkUrl`
+        — ссылка баннера на страницу сайта или тот же адрес с
+        query-строкой; поле отсутствует, если ссылки нет.
+
+        Если `type` не передан или имеет недопустимое значение, сервер
+        возвращает ошибку `invalidArgument` для `type`.
+      parameters:
+        - $ref: "#/components/parameters/BannerType"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Баннеры запрошенного типа.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListBannersResponse"
+              example:
+                currentPage: 1
+                perPage: 20
+                total: 3
+                items:
+                  - bannerId: 71
+                    displayName: Малышарики
+                    imageUrl: https://cdn.litmarket.kids/characters/malyshariki.jpg
+                    linkUrl: /characters/malyshariki
+                  - bannerId: 72
+                    displayName: Ми-ми-мишки
+                    imageUrl: https://cdn.litmarket.kids/characters/mimi.jpg
+                    linkUrl: /books?tag=приключения
+                  - bannerId: 73
+                    displayName: Фиксики
+                    imageUrl: https://cdn.litmarket.kids/characters/fixiki.jpg
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /books/{bookId}:
+    get:
+      tags: [Books]
+      operationId: GetBook
+      summary: Сущность книгу
+      description: |
+        Если книги нет или она недоступна текущему пользователю, сервер
+        возвращает `notFound`. Значение `bookId` меньше 1 — ошибка
+        `invalidArgument` для `bookId`.
+
+        `fieldMask` называет поля верхнего уровня. `authors`, `tags`,
+        `cycle`, `textEdition` и `audioEdition` возвращаются целиком.
+        Путь внутрь них (`authors.displayName`, `textEdition.price`,
+        `cycle.title`) — ошибка `invalidArgument` для `fieldMask`.
+        `bookId` возвращается всегда, даже если его нет в маске.
+        Без маски метод возвращает все поля.
+      parameters:
+        - $ref: "#/components/parameters/BookId"
+        - $ref: "#/components/parameters/FieldMask"
+      responses:
+        "200":
+          description: Книга для экрана книги.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Book"
+              example:
+                bookId: 501
+                title: Конек-горбунок
+                slug: konek-gorbunok
+                coverImageUrl: https://cdn.litmarket.kids/covers/konek.jpg
+                authors:
+                  - authorId: 33
+                    displayName: Пётр Ершов
+                    avatarUrl: https://cdn.litmarket.kids/avatars/33.jpg
+                annotation: Сказка о том, как Иван поймал волшебную кобылицу и получил конька-горбунка.
+                minimumAgeYears: 6
+                maximumAgeYears: 12
+                tags:
+                  - tagId: 11
+                    displayName: Сказки
+                  - tagId: 16
+                    displayName: Приключения
+                cycle:
+                  cycleId: 8
+                  title: Сказки Ершова
+                  position: 1
+                viewCount: 1240
+                commentCount: 18
+                textUpdateCount: 3
+                textEdition:
+                  price: 150
+                  pageCount: 48
+                  owned: true
+                  status:
+                    name: finished
+                    displayName: Закончена
+                  discount:
+                    price: 75
+                    originalPrice: 150
+                    percent: 50
+                    endsAt: "2026-12-15T21:00:00Z"
+                audioEdition:
+                  price: 100
+                  durationSeconds: 5400
+                  owned: false
+                  status:
+                    name: working
+                    displayName: В процессе
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /user:
+    get:
+      tags: [User]
+      operationId: GetUser
+      summary: Текущий пользователя
+      description: |
+        Возвращает учётную запись пользователя.
+
+        `fieldMask` называет поля верхнего уровня. `pseudonymList` и `roles`
+        возвращаются целиком; путь внутрь них — ошибка `invalidArgument`.
+      parameters:
+        - $ref: "#/components/parameters/FieldMask"
+      responses:
+        "200":
+          description: Учётная запись текущего пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+              example:
+                id: 1042
+                nickname: Александр-Людвиг Салтыков-Щедрин-Рождественский
+                email: anya@example.com
+                avatar: https://cdn.litmarket.kids/avatars/1042.jpg
+                lastname: null
+                firstname: null
+                gender: 1
+                birthday: "2016-05-02"
+                balance: "0"
+                country: RU
+                activated: true
+                verified: true
+                hasSelections: false
+                pseudonymList:
+                  - id: 1042
+                    nickname: Александр-Людвиг Салтыков-Щедрин-Рождественский
+                    avatarUrl: https://cdn.litmarket.kids/avatars/1042.jpg
+                    isMain: true
+                roles:
+                  - id: 3
+                    label: Читатель
+                    name: reader
+                    isMain: true
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /notifications/counters:
+    get:
+      tags: [Notifications]
+      operationId: GetNotificationCounters
+      summary: Счётчики уведомлений
+      description: |
+        Возвращает число непрочитанных книжных и общих уведомлений текущего
+        пользователя. Значение `0` означает, что непрочитанных уведомлений
+        этого вида нет.
+
+        Метод не помечает уведомления прочитанными.
+      responses:
+        "200":
+          description: Число непрочитанных уведомлений текущего пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationCounters"
+              example:
+                bookNotificationCount: 2
+                commonNotificationCount: 0
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /notifications/book:
+    get:
+      tags: [Notifications]
+      operationId: ListBookNotifications
+      summary: Список книжных уведомлений
+      description: |
+        Возвращает книжные уведомления текущего пользователя. Метод
+        не помечает уведомления прочитанными.
+
+        Сортировка: сначала новые, при одинаковом времени — по возрастанию
+        `id`.
+
+        `type` принимает значения `audiobookUpdate`, `bookCreate`,
+        `bookPresent`, `bookUpdate` и `changeBookStatus`.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Страница книжных уведомлений.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListBookNotificationsResponse"
+              example:
+                currentPage: 1
+                perPage: 20
+                total: 1
+                items:
+                  - id: 178915423
+                    type: bookPresent
+                    createdAt: "2026-11-26T08:15:00Z"
+                    avatar: https://cdn.litmarket.kids/avatars/1042.jpg
+                    bookCover: https://cdn.litmarket.kids/covers/grandma.jpg
+                    bookName: Моя чудная бабушка
+                    bookSlug: moya-chudnaya-babushka
+                    userGender: 1
+                    userNickname: Александр
+                    userId: 1042
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /notifications/common:
+    get:
+      tags: [Notifications]
+      operationId: ListCommonNotifications
+      summary: Список общих уведомлений
+      description: |
+        Возвращает общие уведомления текущего пользователя. Метод
+        не помечает уведомления прочитанными.
+
+        Сортировка: сначала новые, при одинаковом времени — по возрастанию
+        `id`.
+
+        `filter` — одно условие равенства вида `field = "value"`.
+        Поддерживается только поле `discount`: `discount = "true"` возвращает
+        уведомления о скидках, `discount = "false"` — все остальные. Без
+        `filter` возвращаются все общие уведомления.
+
+        `type` принимает значения `acceptContest`, `acceptInvitation`,
+        `addQuote`, `approveParticipant`, `blogUpdate`, `comment`,
+        `commentReply`, `techSupportTicket`, `discountBegin`, `invite`,
+        `inviteAuthor`, `inviteCoAuthor`, `invitePartner`, `mailing`,
+        `partnerRoyalty`, `rejectContest`, `rejectInvitation`,
+        `rejectParticipant`, `subscribe`, `techSupportAnswer`,
+        `userDocumentReady`, `loyalty` и `addBookToSelection`.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Filter"
+      responses:
+        "200":
+          description: Страница общих уведомлений.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListCommonNotificationsResponse"
+              example:
+                currentPage: 1
+                perPage: 20
+                total: 1
+                items:
+                  - id: 178915500
+                    type: mailing
+                    createdAt: "2026-11-26T08:15:00Z"
+                    message: Вам подарок
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /notifications/financial:
+    get:
+      tags: [Notifications]
+      operationId: ListFinancialNotifications
+      summary: Список финансовых уведомлений
+      description: |
+        Возвращает финансовые уведомления текущего пользователя. Метод
+        не помечает уведомления прочитанными.
+
+        Сортировка: сначала новые, при одинаковом времени — по возрастанию
+        `id`.
+
+        `filter` — одно условие равенства вида `field = "value"`.
+        Поддерживается только поле `type`; значение — один из типов,
+        перечисленных ниже. Без `filter` возвращаются все финансовые
+        уведомления.
+
+        `type` принимает значения `balanceOutput`, `donateBookAccrual`,
+        `donateBookDebit`, `purchase`, `purchaseRefund`, `referralDeduction`,
+        `refill`, `sale`, `salePartner`, `saleRefund` и `borderSales`.
+
+        Денежные поля — суммы в рублях в виде десятичных строк; значение
+        `"0"` допустимо.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Filter"
+      responses:
+        "200":
+          description: Страница финансовых уведомлений.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListFinancialNotificationsResponse"
+              example:
+                currentPage: 1
+                perPage: 20
+                total: 1
+                items:
+                  - id: 178915600
+                    type: refill
+                    createdAt: "2026-11-26T08:15:00Z"
+                    balance: "120"
+                    invoiceId: 9001
+                    sum: "100"
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: |
+        Номер страницы, начиная с 1. По умолчанию 1. Значение меньше 1 —
+        ошибка `invalidArgument`.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        default: 1
+    PerPage:
+      name: perPage
+      in: query
+      required: false
+      description: |
+        Максимальное число элементов на странице: от 5 до 25, по умолчанию
+        20. Значение вне диапазона — ошибка `invalidArgument`.
+      schema:
+        type: integer
+        format: int32
+        minimum: 5
+        maximum: 25
+        default: 20
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: |
+        Одно условие равенства вида `field = "value"`; значение — строка
+        в двойных кавычках. Поля, по которым можно фильтровать, перечислены
+        в описании метода. Без параметра фильтр не применяется.
+      schema:
+        type: string
+        maxLength: 256
+    FieldMask:
+      name: fieldMask
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: |
+        Поля верхнего уровня, которые нужно вернуть; параметр можно
+        повторять. Каждый элемент — имя поля в camelCase, например
+        `nickname` или `title`. Без параметра метод возвращает все поля.
+        Путь внутрь поля (`authors.displayName`, `roles.name`) не
+        принимается: вложенный объект или список запрашивается целиком.
+        Неизвестное имя и вложенный путь — ошибка `invalidArgument`.
+      schema:
+        type: array
+        maxItems: 32
+        items:
+          type: string
+          minLength: 1
+          maxLength: 64
+    SliderType:
+      name: type
+      in: query
+      required: true
+      description: |
+        Карусель книг: `topFree` — бесплатные книги, `recommended` —
+        рекомендации, `topNew` — новинки. Все три возвращают карточки одного
+        формата. Если параметр не передан или имеет недопустимое значение,
+        сервер возвращает ошибку `invalidArgument` для `type`.
+      schema:
+        type: string
+        enum: [topFree, recommended, topNew]
+        example: recommended
+    BannerType:
+      name: type
+      in: query
+      required: true
+      description: |
+        Набор баннеров: `characters` — карусель любимых героев. Если параметр
+        не передан или имеет недопустимое значение, сервер возвращает ошибку
+        `invalidArgument` для `type`.
+      schema:
+        type: string
+        enum: [characters]
+        example: characters
+    BookId:
+      name: bookId
+      in: path
+      required: true
+      description: |
+        Идентификатор книги. Совпадает с `bookId` в карточках, истории
+        чтения и уведомлениях. Значение меньше 1 — ошибка `invalidArgument`.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+  responses:
+    InvalidArgument:
+      description: |
+        Запрос содержит недопустимое значение. Если ошибка относится
+        к конкретному полю, оно указано в `field`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: invalidArgument
+            message: fieldMask names an unknown field.
+            field: fieldMask
+    Unauthenticated:
+      description: |
+        Bearer-токен отсутствует или недействителен либо `X-SIGNATURE`
+        не соответствует заголовкам и секрету приложения.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: unauthenticated
+            message: The bearer token or the signature was rejected.
+    NotFound:
+      description: |
+        Объект не найден или недоступен текущему пользователю.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: notFound
+            message: The book was not found.
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+      description: |
+        Идентификатор объекта. Уникален в своей коллекции, не меняется и не
+        используется повторно.
+
+    AccountId:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Идентификатор учётной записи. Не меняется и не используется повторно. Совпадает с `User.id`.
+
+    NotificationId:
+      type: integer
+      format: int64
+      minimum: 1
+      description: |
+        Идентификатор уведомления. Уникален среди уведомлений, не меняется
+        и не используется повторно.
+
+    RoleName:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: |
+        Код роли. Известные значения: `admin`, `advertiser`,
+        `assistant`, `author`, `beta_reader`, `co_author`, `compiler`,
+        `composer`, `copyright_holder`, `corrector`, `editor`,
+        `illustrator`, `imposer`, `litagent`, `litmarket`, `litproducer`,
+        `moderator`, `pr_manager`, `publisher`, `reader`, `reciter`,
+        `reviewer`, `tech_support` и `translator`. Список может расширяться.
+
+    GenderCode:
+      type: integer
+      format: int32
+      description: |
+        Пол: `1` — мужской, `2` — женский. Те же коды, что в `User.gender`.
+        Список кодов может расширяться.
+
+    RubAmount:
+      type: string
+      minLength: 1
+      maxLength: 16
+      pattern: "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+      description: |
+        Сумма в рублях в виде десятичной строки, без разделителей разрядов.
+        Может быть `"0"`.
+      example: "149"
+
+    Slug:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: |
+        Публичный слаг объекта. Сохраняется в уведомлении, даже если объект
+        удалён.
+
+    NotificationTime:
+      type: string
+      format: date-time
+      description: Время создания уведомления (UTC).
+
+    LinkUrl:
+      type: string
+      minLength: 1
+      maxLength: 2048
+      description: Абсолютный HTTPS URL или путь относительно сайта.
+
+    NotificationEntity:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: |
+        Тип объекта, к которому относится уведомление. Известные значения:
+        `ebook`, `audio`, `book`, `blog`, `littv`, `product`, `contest`,
+        `balanceOutput`, `discount`, `invitationAssistant`, `order`,
+        `refund`, `reward`, `techSupportTicket`, `userDocument` и
+        `booksParticipant`. Список может расширяться.
+
+    UnreadCount:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 100000
+      description: |
+        Число непрочитанных уведомлений. Значения больше 100000 возвращаются
+        как 100000.
+
+    PaginationPage:
+      type: integer
+      format: int32
+      minimum: 1
+      description: Номер возвращённой страницы, начиная с 1.
+      example: 1
+    PaginationPerPage:
+      type: integer
+      format: int32
+      minimum: 5
+      maximum: 25
+      description: Размер страницы, использованный в этом ответе. По умолчанию 20.
+      example: 20
+    PaginationTotal:
+      type: integer
+      format: int32
+      minimum: 0
+      description: |
+        Общее число элементов, подходящих под запрос. Может быть `0`.
+      example: 1
+
+    Error:
+      type: object
+      required: [code, message]
+      description: |
+        Ошибка выполнения запроса. В этой версии `code` принимает значения
+        `invalidArgument`, `unauthenticated`, `permissionDenied` и `notFound`.
+        Список может расширяться.
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Машиночитаемый код причины в camelCase.
+        message:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Краткое пояснение для логов. Не предназначено для показа пользователю.
+        field:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: |
+            Путь в camelCase к полю запроса, к которому относится ошибка.
+            Отсутствует, если ошибка не связана с конкретным полем.
+
+    Price:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 1000000
+      description: |
+        Цена в рублях. `0` означает, что издание бесплатное.
+      example: 149
+
+    TextEdition:
+      type: object
+      required: [price]
+      description: |
+        Текстовое издание книги. Отсутствует, если у книги нет текстового
+        издания.
+      properties:
+        price:
+          $ref: "#/components/schemas/Price"
+        pageCount:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 10000
+          description: Число страниц текстового издания.
+        owned:
+          type: boolean
+          description: |
+            Текущий пользователь купил это издание или получил его
+            в подарок. Издание с `price`
+            равным `0` полностью доступно, когда значение равно `false`.
+        status:
+          $ref: "#/components/schemas/EditionStatus"
+        discount:
+          $ref: "#/components/schemas/EditionDiscount"
+
+    AudioEdition:
+      type: object
+      required: [price]
+      description: |
+        Аудиоиздание книги. Отсутствует, если у книги нет аудиоиздания.
+      properties:
+        price:
+          $ref: "#/components/schemas/Price"
+        durationSeconds:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 200000
+          description: Длительность записи в секундах.
+        owned:
+          type: boolean
+          description: |
+            Текущий пользователь купил это издание или получил его
+            в подарок. Возвращается только в `GetBook`. Издание с `price`
+            равным `0` можно слушать и когда значение равно `false`.
+        status:
+          $ref: "#/components/schemas/EditionStatus"
+        discount:
+          $ref: "#/components/schemas/EditionDiscount"
+
+    EditionStatus:
+      type: object
+      required: [name, displayName]
+      description: |
+        Статус написания издания.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: |
+            Код статуса. Известные значения: `working` — пишется,
+            `finished` — завершено, `frozen` — заморожено.
+          example: finished
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+
+    EditionDiscount:
+      type: object
+      required: [price, originalPrice, percent, endsAt]
+      description: |
+        Действующая скидка на издание.
+      properties:
+        price:
+          allOf:
+            - $ref: "#/components/schemas/Price"
+          description: Цена со скидкой, в рублях.
+        originalPrice:
+          allOf:
+            - $ref: "#/components/schemas/Price"
+          description: Цена до скидки, в рублях.
+        percent:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 99
+          description: Размер скидки в целых процентах.
+          example: 50
+        endsAt:
+          type: string
+          format: date-time
+          description: Момент окончания скидки (UTC).
+
+    AuthorSnapshot:
+      type: object
+      required: [authorId, displayName]
+      properties:
+        authorId:
+          $ref: "#/components/schemas/Id"
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        avatarUrl:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrl"
+          description: |
+            Ссылка на аватар автора. Отсутствует, если аватара нет.
+
+    TopicSnapshot:
+      type: object
+      required: [topicId, displayName]
+      description: |
+        Копия данных темы в карточке цикла. `topicId` совпадает
+        с `ListTopics`. Актуальное название хранится у самой темы.
+      properties:
+        topicId:
+          $ref: "#/components/schemas/Id"
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+
+    DisplayName:
+      type: string
+      minLength: 1
+      description: |
+        Отображаемое имя. UTF-8.
+
+    Title:
+      type: string
+      minLength: 1
+      description: |
+        Отображаемое название. UTF-8.
+
+    ImageUrl:
+      type: string
+      format: uri
+      minLength: 1
+      maxLength: 2048
+      description: Абсолютный HTTPS URL изображения.
+
+    User:
+      type: object
+      required:
+        - id
+        - nickname
+        - email
+        - avatar
+        - lastname
+        - firstname
+        - gender
+        - birthday
+        - balance
+        - country
+        - activated
+        - verified
+        - hasSelections
+        - pseudonymList
+        - roles
+      description: |
+        Учётная запись текущего пользователя. Поля, допускающие `null`,
+        присутствуют всегда; `null` означает, что значение не задано.
+      properties:
+        id:
+          $ref: "#/components/schemas/AccountId"
+        nickname:
+          $ref: "#/components/schemas/DisplayName"
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+          maxLength: 2048
+          description: Абсолютный HTTPS URL аватара. `null`, если аватара нет.
+        lastname:
+          type: string
+          nullable: true
+          maxLength: 120
+          description: Фамилия. `null`, если не указана.
+        firstname:
+          type: string
+          nullable: true
+          maxLength: 120
+          description: Имя. `null`, если не указано.
+        gender:
+          type: integer
+          format: int32
+          nullable: true
+          description: |
+            Пол: `1` — мужской, `2` — женский, `null` — не указан. Список
+            кодов может расширяться.
+        birthday:
+          type: string
+          format: date
+          nullable: true
+          description: Дата рождения в формате `YYYY-MM-DD`. `null`, если не указана.
+        balance:
+          type: string
+          minLength: 1
+          maxLength: 16
+          pattern: "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          description: |
+            Баланс в рублях в виде десятичной строки, без разделителей
+            разрядов. Может быть `"0"`.
+          example: "0"
+        country:
+          type: string
+          nullable: true
+          maxLength: 80
+          description: Страна, указанная в учётной записи. `null`, если не указана.
+        activated:
+          type: boolean
+          description: "`true`, если учётная запись активирована."
+        verified:
+          type: boolean
+          description: "`true`, если учётная запись подтверждена."
+        hasSelections:
+          type: boolean
+          description: "`true`, если у пользователя есть хотя бы одна подборка."
+        pseudonymList:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/UserPseudonym"
+        roles:
+          type: array
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/UserRole"
+
+    UserPseudonym:
+      type: object
+      required: [id, nickname, avatarUrl, isMain]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        nickname:
+          $ref: "#/components/schemas/DisplayName"
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+          maxLength: 2048
+          description: Абсолютный HTTPS URL аватара псевдонима. `null`, если аватара нет.
+        isMain:
+          type: boolean
+          description: "`true` для основного псевдонима."
+
+    UserRole:
+      type: object
+      required: [id, label, name, isMain]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Название роли для показа пользователю.
+        name:
+          $ref: "#/components/schemas/RoleName"
+        isMain:
+          type: boolean
+          description: "`true` для основной роли."
+
+    NotificationCounters:
+      type: object
+      required: [bookNotificationCount, commonNotificationCount]
+      description: |
+        Число непрочитанных книжных и общих уведомлений текущего
+        пользователя.
+      properties:
+        bookNotificationCount:
+          allOf:
+            - $ref: "#/components/schemas/UnreadCount"
+          description: Число непрочитанных книжных уведомлений.
+        commonNotificationCount:
+          allOf:
+            - $ref: "#/components/schemas/UnreadCount"
+          description: Число непрочитанных общих уведомлений.
+
+    BookNotification:
+      oneOf:
+        - $ref: "#/components/schemas/AudiobookUpdateNotification"
+        - $ref: "#/components/schemas/BookCreateNotification"
+        - $ref: "#/components/schemas/BookPresentNotification"
+        - $ref: "#/components/schemas/BookUpdateNotification"
+        - $ref: "#/components/schemas/ChangeBookStatusNotification"
+      discriminator:
+        propertyName: type
+        mapping:
+          audiobookUpdate: "#/components/schemas/AudiobookUpdateNotification"
+          bookCreate: "#/components/schemas/BookCreateNotification"
+          bookPresent: "#/components/schemas/BookPresentNotification"
+          bookUpdate: "#/components/schemas/BookUpdateNotification"
+          changeBookStatus: "#/components/schemas/ChangeBookStatusNotification"
+      description: |
+        Книжное уведомление. Набор полей зависит от `type`. Слаги
+        сохраняются, даже если объект удалён.
+
+    CommonNotification:
+      oneOf:
+        - $ref: "#/components/schemas/AcceptContestNotification"
+        - $ref: "#/components/schemas/AcceptInvitationNotification"
+        - $ref: "#/components/schemas/AddQuoteNotification"
+        - $ref: "#/components/schemas/ApproveParticipantNotification"
+        - $ref: "#/components/schemas/BlogUpdateNotification"
+        - $ref: "#/components/schemas/CommentNotification"
+        - $ref: "#/components/schemas/CommentReplyNotification"
+        - $ref: "#/components/schemas/TechSupportTicketNotification"
+        - $ref: "#/components/schemas/DiscountBeginNotification"
+        - $ref: "#/components/schemas/InviteNotification"
+        - $ref: "#/components/schemas/InviteAuthorNotification"
+        - $ref: "#/components/schemas/InviteCoAuthorNotification"
+        - $ref: "#/components/schemas/InvitePartnerNotification"
+        - $ref: "#/components/schemas/MailingNotification"
+        - $ref: "#/components/schemas/PartnerRoyaltyNotification"
+        - $ref: "#/components/schemas/RejectContestNotification"
+        - $ref: "#/components/schemas/RejectInvitationNotification"
+        - $ref: "#/components/schemas/RejectParticipantNotification"
+        - $ref: "#/components/schemas/SubscribeNotification"
+        - $ref: "#/components/schemas/TechSupportAnswerNotification"
+        - $ref: "#/components/schemas/UserDocumentReadyNotification"
+        - $ref: "#/components/schemas/LoyaltyNotification"
+        - $ref: "#/components/schemas/AddBookToSelectionNotification"
+      discriminator:
+        propertyName: type
+        mapping:
+          acceptContest: "#/components/schemas/AcceptContestNotification"
+          acceptInvitation: "#/components/schemas/AcceptInvitationNotification"
+          addQuote: "#/components/schemas/AddQuoteNotification"
+          approveParticipant: "#/components/schemas/ApproveParticipantNotification"
+          blogUpdate: "#/components/schemas/BlogUpdateNotification"
+          comment: "#/components/schemas/CommentNotification"
+          commentReply: "#/components/schemas/CommentReplyNotification"
+          techSupportTicket: "#/components/schemas/TechSupportTicketNotification"
+          discountBegin: "#/components/schemas/DiscountBeginNotification"
+          invite: "#/components/schemas/InviteNotification"
+          inviteAuthor: "#/components/schemas/InviteAuthorNotification"
+          inviteCoAuthor: "#/components/schemas/InviteCoAuthorNotification"
+          invitePartner: "#/components/schemas/InvitePartnerNotification"
+          mailing: "#/components/schemas/MailingNotification"
+          partnerRoyalty: "#/components/schemas/PartnerRoyaltyNotification"
+          rejectContest: "#/components/schemas/RejectContestNotification"
+          rejectInvitation: "#/components/schemas/RejectInvitationNotification"
+          rejectParticipant: "#/components/schemas/RejectParticipantNotification"
+          subscribe: "#/components/schemas/SubscribeNotification"
+          techSupportAnswer: "#/components/schemas/TechSupportAnswerNotification"
+          userDocumentReady: "#/components/schemas/UserDocumentReadyNotification"
+          loyalty: "#/components/schemas/LoyaltyNotification"
+          addBookToSelection: "#/components/schemas/AddBookToSelectionNotification"
+      description: |
+        Общее уведомление. Набор полей зависит от `type`. Слаги
+        сохраняются, даже если объект удалён.
+
+    FinancialNotification:
+      oneOf:
+        - $ref: "#/components/schemas/BalanceOutputNotification"
+        - $ref: "#/components/schemas/DonateBookAccrualNotification"
+        - $ref: "#/components/schemas/DonateBookDebitNotification"
+        - $ref: "#/components/schemas/PurchaseNotification"
+        - $ref: "#/components/schemas/PurchaseRefundNotification"
+        - $ref: "#/components/schemas/ReferralDeductionNotification"
+        - $ref: "#/components/schemas/RefillNotification"
+        - $ref: "#/components/schemas/SaleNotification"
+        - $ref: "#/components/schemas/SalePartnerNotification"
+        - $ref: "#/components/schemas/SaleRefundNotification"
+        - $ref: "#/components/schemas/BorderSalesNotification"
+      discriminator:
+        propertyName: type
+        mapping:
+          balanceOutput: "#/components/schemas/BalanceOutputNotification"
+          donateBookAccrual: "#/components/schemas/DonateBookAccrualNotification"
+          donateBookDebit: "#/components/schemas/DonateBookDebitNotification"
+          purchase: "#/components/schemas/PurchaseNotification"
+          purchaseRefund: "#/components/schemas/PurchaseRefundNotification"
+          referralDeduction: "#/components/schemas/ReferralDeductionNotification"
+          refill: "#/components/schemas/RefillNotification"
+          sale: "#/components/schemas/SaleNotification"
+          salePartner: "#/components/schemas/SalePartnerNotification"
+          saleRefund: "#/components/schemas/SaleRefundNotification"
+          borderSales: "#/components/schemas/BorderSalesNotification"
+      description: |
+        Финансовое уведомление. Набор полей зависит от `type`. Денежные
+        поля — суммы в рублях в виде десятичных строк.
+
+    ListBookNotificationsResponse:
+      type: object
+      required: [currentPage, items, total, perPage]
+      description: Страница книжных уведомлений.
+      properties:
+        currentPage:
+          $ref: "#/components/schemas/PaginationPage"
+        items:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/BookNotification"
+        total:
+          $ref: "#/components/schemas/PaginationTotal"
+        perPage:
+          $ref: "#/components/schemas/PaginationPerPage"
+
+    ListCommonNotificationsResponse:
+      type: object
+      required: [currentPage, items, total, perPage]
+      description: Страница общих уведомлений.
+      properties:
+        currentPage:
+          $ref: "#/components/schemas/PaginationPage"
+        items:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/CommonNotification"
+        total:
+          $ref: "#/components/schemas/PaginationTotal"
+        perPage:
+          $ref: "#/components/schemas/PaginationPerPage"
+
+    ListFinancialNotificationsResponse:
+      type: object
+      required: [currentPage, items, total, perPage]
+      description: Страница финансовых уведомлений.
+      properties:
+        currentPage:
+          $ref: "#/components/schemas/PaginationPage"
+        items:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/FinancialNotification"
+        total:
+          $ref: "#/components/schemas/PaginationTotal"
+        perPage:
+          $ref: "#/components/schemas/PaginationPerPage"
+
+    AudiobookUpdateNotification:
+      type: object
+      required: [id, type, createdAt, avatar, bookSlug, bookCover, bookName, newDurationSeconds, oldDurationSeconds, userGender, userNickname, userId]
+      description: Изменилась длительность аудиокниги, на которую подписан пользователь.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [audiobookUpdate]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        avatar:
+          $ref: "#/components/schemas/ImageUrl"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        newDurationSeconds:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 200000
+          description: Длительность записи после обновления, в секундах.
+        oldDurationSeconds:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 200000
+          description: Длительность записи до обновления, в секундах.
+        userGender:
+          $ref: "#/components/schemas/GenderCode"
+        userNickname:
+          $ref: "#/components/schemas/DisplayName"
+        userId:
+          $ref: "#/components/schemas/AccountId"
+
+    BookCreateNotification:
+      type: object
+      required: [id, type, createdAt, avatar, bookCover, bookName, bookSlug, userGender, userNickname, userId]
+      description: Автор, на которого подписан пользователь, опубликовал книгу.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [bookCreate]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        avatar:
+          $ref: "#/components/schemas/ImageUrl"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        userGender:
+          $ref: "#/components/schemas/GenderCode"
+        userNickname:
+          $ref: "#/components/schemas/DisplayName"
+        userId:
+          $ref: "#/components/schemas/AccountId"
+
+    BookPresentNotification:
+      type: object
+      required: [id, type, createdAt, avatar, bookCover, bookName, bookSlug, userGender, userNickname, userId]
+      description: Пользователю подарили книгу.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [bookPresent]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        avatar:
+          $ref: "#/components/schemas/ImageUrl"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        userGender:
+          $ref: "#/components/schemas/GenderCode"
+        userNickname:
+          $ref: "#/components/schemas/DisplayName"
+        userId:
+          $ref: "#/components/schemas/AccountId"
+
+    BookUpdateNotification:
+      type: object
+      required: [id, type, createdAt, avatar, bookCover, bookName, newPageCount, oldPageCount, bookSlug, userGender, userNickname, userId]
+      description: Изменилось число страниц текстовой книги, на которую подписан пользователь.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [bookUpdate]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        avatar:
+          $ref: "#/components/schemas/ImageUrl"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        newPageCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100000
+          description: Число страниц после обновления.
+        oldPageCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100000
+          description: Число страниц до обновления.
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        userGender:
+          $ref: "#/components/schemas/GenderCode"
+        userNickname:
+          $ref: "#/components/schemas/DisplayName"
+        userId:
+          $ref: "#/components/schemas/AccountId"
+
+    ChangeBookStatusNotification:
+      type: object
+      required: [id, type, createdAt, avatar, bookCover, bookName, oldStatus, newStatus, bookSlug, userGender, userNickname, userId, entity]
+      description: Изменился статус издания книги.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [changeBookStatus]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        avatar:
+          $ref: "#/components/schemas/ImageUrl"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        oldStatus:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: |
+            Статус до изменения. Список значений может расширяться.
+        newStatus:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: |
+            Статус после изменения. Список значений может расширяться.
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        userGender:
+          $ref: "#/components/schemas/GenderCode"
+        userNickname:
+          $ref: "#/components/schemas/DisplayName"
+        userId:
+          $ref: "#/components/schemas/AccountId"
+        entity:
+          type: string
+          enum: [ebook, audio]
+          description: Издание, статус которого изменился.
+
+    AcceptContestNotification:
+      type: object
+      required: [id, type, createdAt, contestName, contestUrl, bookName, bookSlug, bookCover]
+      description: Книга принята на конкурс.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [acceptContest]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        contestName:
+          $ref: "#/components/schemas/Title"
+        contestUrl:
+          $ref: "#/components/schemas/LinkUrl"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+
+    AcceptInvitationNotification:
+      type: object
+      required: [id, type, createdAt, acceptReceiverName, acceptReceiverGender, acceptReceiverRole, acceptReceiverId, acceptReceiverAvatar]
+      description: Приглашённый принял приглашение и получил роль в книге.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [acceptInvitation]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        acceptReceiverName:
+          $ref: "#/components/schemas/DisplayName"
+        acceptReceiverGender:
+          $ref: "#/components/schemas/GenderCode"
+        acceptReceiverRole:
+          $ref: "#/components/schemas/RoleName"
+        acceptReceiverId:
+          $ref: "#/components/schemas/AccountId"
+        acceptReceiverAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+
+    AddQuoteNotification:
+      type: object
+      required: [id, type, createdAt, quoterName, quoterAvatar, quoterGender, quoterId]
+      description: Пользователя процитировали.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [addQuote]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        quoterName:
+          $ref: "#/components/schemas/DisplayName"
+        quoterAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        quoterGender:
+          $ref: "#/components/schemas/GenderCode"
+        quoterId:
+          $ref: "#/components/schemas/AccountId"
+
+    ApproveParticipantNotification:
+      type: object
+      required: [id, type, createdAt, approverName, approverAvatar, approverGender, approverId, bookName, bookSlug, bookCover]
+      description: Приглашение в соавторы одобрено.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [approveParticipant]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        approverName:
+          $ref: "#/components/schemas/DisplayName"
+        approverAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        approverGender:
+          $ref: "#/components/schemas/GenderCode"
+        approverId:
+          $ref: "#/components/schemas/AccountId"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+
+    BlogUpdateNotification:
+      type: object
+      required: [id, type, createdAt, bloggerName, bloggerAvatar, bloggerGender, bloggerId, blogUrl, blogTitle]
+      description: Новая запись в блоге, на который подписан пользователь.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [blogUpdate]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        bloggerName:
+          $ref: "#/components/schemas/DisplayName"
+        bloggerAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        bloggerGender:
+          $ref: "#/components/schemas/GenderCode"
+        bloggerId:
+          $ref: "#/components/schemas/AccountId"
+        blogUrl:
+          $ref: "#/components/schemas/LinkUrl"
+        blogTitle:
+          $ref: "#/components/schemas/Title"
+
+    CommentNotification:
+      type: object
+      required: [id, type, createdAt, commentatorName, commentatorAvatar, commentatorGender, commentatorId, commentId, comment, entity, entityUrl, entityName, entitySlug]
+      description: Новый комментарий к книге, записи блога или другому объекту.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [comment]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        commentatorName:
+          $ref: "#/components/schemas/DisplayName"
+        commentatorAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        commentatorGender:
+          $ref: "#/components/schemas/GenderCode"
+        commentatorId:
+          $ref: "#/components/schemas/AccountId"
+        commentId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор комментария. Не меняется и не используется повторно.
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Текст комментария.
+        entity:
+          $ref: "#/components/schemas/NotificationEntity"
+        entityUrl:
+          $ref: "#/components/schemas/LinkUrl"
+        entityName:
+          $ref: "#/components/schemas/Title"
+        entitySlug:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: |
+            Публичный слаг объекта. `null`, если у объекта нет слага.
+            Сохраняется, даже если объект удалён.
+
+    CommentReplyNotification:
+      type: object
+      required: [id, type, createdAt, replierId, replierName, replierAvatar, replierGender, parentCommentId, parentComment, replyCommentId, replyComment, entity, entityName, entityUrl, entitySlug]
+      description: Ответ на комментарий.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [commentReply]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        replierId:
+          $ref: "#/components/schemas/AccountId"
+        replierName:
+          $ref: "#/components/schemas/DisplayName"
+        replierAvatar:
+          type: string
+          format: uri
+          nullable: true
+          maxLength: 2048
+          description: Абсолютный HTTPS URL аватара. `null`, если аватара нет.
+        replierGender:
+          $ref: "#/components/schemas/GenderCode"
+        parentCommentId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор комментария, на который ответили.
+        parentComment:
+          type: string
+          maxLength: 5000
+          description: Текст комментария, на который ответили. Может быть пустой строкой.
+        replyCommentId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор ответа.
+        replyComment:
+          type: string
+          maxLength: 5000
+          description: Текст ответа. Может быть пустой строкой.
+        entity:
+          $ref: "#/components/schemas/NotificationEntity"
+        entityName:
+          $ref: "#/components/schemas/Title"
+        entityUrl:
+          $ref: "#/components/schemas/LinkUrl"
+        entitySlug:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: |
+            Публичный слаг объекта. `null`, если у объекта нет слага.
+            Сохраняется, даже если объект удалён.
+
+    TechSupportTicketNotification:
+      type: object
+      required: [id, type, createdAt, ticketCreatorId, ticketCreatorAvatar, ticketCreatorName, ticketCreatorGender, ticketTheme, ticketUrl, ticketId]
+      description: Создано обращение в поддержку.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [techSupportTicket]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        ticketCreatorId:
+          $ref: "#/components/schemas/AccountId"
+        ticketCreatorAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        ticketCreatorName:
+          $ref: "#/components/schemas/DisplayName"
+        ticketCreatorGender:
+          $ref: "#/components/schemas/GenderCode"
+        ticketTheme:
+          $ref: "#/components/schemas/Title"
+        ticketUrl:
+          $ref: "#/components/schemas/LinkUrl"
+        ticketId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Идентификатор обращения в поддержку.
+
+    DiscountBeginNotification:
+      type: object
+      required: [id, type, createdAt, discountCreatorName, discountCreatorId, discountCreatorAvatar, discountCreatorGender, bookSlug, bookCover, bookName, price, discountPrice, discountEnd]
+      description: На книгу началась скидка.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [discountBegin]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        discountCreatorName:
+          $ref: "#/components/schemas/DisplayName"
+        discountCreatorId:
+          $ref: "#/components/schemas/AccountId"
+        discountCreatorAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        discountCreatorGender:
+          $ref: "#/components/schemas/GenderCode"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        price:
+          $ref: "#/components/schemas/RubAmount"
+        discountPrice:
+          allOf:
+            - $ref: "#/components/schemas/RubAmount"
+          description: Цена со скидкой.
+        discountEnd:
+          type: string
+          format: date-time
+          description: Время окончания скидки (UTC).
+
+    InviteNotification:
+      type: object
+      required: [id, type, createdAt, inviterId, inviterAvatar, inviterName, inviterGender, role, accepted]
+      description: Приглашение к совместной работе над книгой.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [invite]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        inviterId:
+          $ref: "#/components/schemas/AccountId"
+        inviterAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        inviterName:
+          $ref: "#/components/schemas/DisplayName"
+        inviterGender:
+          $ref: "#/components/schemas/GenderCode"
+        role:
+          $ref: "#/components/schemas/RoleName"
+        accepted:
+          type: boolean
+          nullable: true
+          description: |
+            `true` — приглашение принято, `false` — отклонено, `null` —
+            ответа ещё нет.
+
+    InviteAuthorNotification:
+      type: object
+      required: [id, type, createdAt, inviterName, inviterId, inviterAvatar, inviterGender, bookSlug, bookName, bookCover, participantApproved]
+      description: Приглашение стать автором книги.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [inviteAuthor]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        inviterName:
+          $ref: "#/components/schemas/DisplayName"
+        inviterId:
+          $ref: "#/components/schemas/AccountId"
+        inviterAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        inviterGender:
+          $ref: "#/components/schemas/GenderCode"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+        participantApproved:
+          type: boolean
+          nullable: true
+          description: |
+            `true` — приглашение принято, `false` — отклонено, `null` —
+            ответа ещё нет.
+
+    InviteCoAuthorNotification:
+      type: object
+      required: [id, type, createdAt, inviterId, inviterAvatar, inviterName, inviterGender, bookSlug, bookName, bookCover, participantApproved]
+      description: Приглашение стать соавтором книги.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [inviteCoAuthor]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        inviterId:
+          $ref: "#/components/schemas/AccountId"
+        inviterAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        inviterName:
+          $ref: "#/components/schemas/DisplayName"
+        inviterGender:
+          $ref: "#/components/schemas/GenderCode"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+        participantApproved:
+          type: boolean
+          nullable: true
+          description: |
+            `true` — приглашение принято, `false` — отклонено, `null` —
+            ответа ещё нет.
+
+    InvitePartnerNotification:
+      type: object
+      required: [id, type, createdAt, inviterId, inviterAvatar, inviterName, inviterGender, bookSlug, bookCover, bookName, role]
+      description: Приглашение участвовать в работе над книгой в указанной роли.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [invitePartner]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        inviterId:
+          $ref: "#/components/schemas/AccountId"
+        inviterAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        inviterName:
+          $ref: "#/components/schemas/DisplayName"
+        inviterGender:
+          $ref: "#/components/schemas/GenderCode"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        role:
+          $ref: "#/components/schemas/RoleName"
+
+    MailingNotification:
+      type: object
+      required: [id, type, createdAt, message]
+      description: Сообщение от сервиса.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [mailing]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        message:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Текст сообщения.
+
+    PartnerRoyaltyNotification:
+      type: object
+      required: [id, type, createdAt, inviterId, inviterAvatar, inviterName, inviterGender, bookSlug, bookCover, bookName, royalty]
+      description: Для книги назначена доля роялти.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [partnerRoyalty]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        inviterId:
+          $ref: "#/components/schemas/AccountId"
+        inviterAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        inviterName:
+          $ref: "#/components/schemas/DisplayName"
+        inviterGender:
+          $ref: "#/components/schemas/GenderCode"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        royalty:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Доля роялти в процентах.
+        bookType:
+          type: string
+          description: |
+            Издание, к которому относится роялти: `ebook`, `audio` или `book`.
+            Отсутствует, если издание не указано. Список значений может
+            расширяться.
+
+    RejectContestNotification:
+      type: object
+      required: [id, type, createdAt, contestName, contestUrl, bookSlug, bookCover, bookName, reason]
+      description: Книга не принята на конкурс.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [rejectContest]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        contestName:
+          $ref: "#/components/schemas/Title"
+        contestUrl:
+          $ref: "#/components/schemas/LinkUrl"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        reason:
+          type: string
+          maxLength: 5000
+          description: Причина отказа. Может быть пустой строкой.
+
+    RejectInvitationNotification:
+      type: object
+      required: [id, type, createdAt, rejectorName, rejectorId, rejectorAvatar, rejectorGender, rejectorRole]
+      description: Приглашённый отклонил приглашение к работе над книгой.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [rejectInvitation]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        rejectorName:
+          $ref: "#/components/schemas/DisplayName"
+        rejectorId:
+          $ref: "#/components/schemas/AccountId"
+        rejectorAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        rejectorGender:
+          $ref: "#/components/schemas/GenderCode"
+        rejectorRole:
+          $ref: "#/components/schemas/RoleName"
+
+    RejectParticipantNotification:
+      type: object
+      required: [id, type, createdAt, rejectorName, rejectorId, rejectorAvatar, rejectorGender, bookName, bookSlug, bookCover]
+      description: Приглашение в соавторы отклонено.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [rejectParticipant]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        rejectorName:
+          $ref: "#/components/schemas/DisplayName"
+        rejectorId:
+          $ref: "#/components/schemas/AccountId"
+        rejectorAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        rejectorGender:
+          $ref: "#/components/schemas/GenderCode"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        bookCover:
+          $ref: "#/components/schemas/ImageUrl"
+
+    SubscribeNotification:
+      type: object
+      required: [id, type, createdAt, subscriberName, subscriberId, subscriberAvatar, subscriberGender]
+      description: На пользователя подписались.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [subscribe]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        subscriberName:
+          $ref: "#/components/schemas/DisplayName"
+        subscriberId:
+          $ref: "#/components/schemas/AccountId"
+        subscriberAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        subscriberGender:
+          $ref: "#/components/schemas/GenderCode"
+
+    TechSupportAnswerNotification:
+      type: object
+      required: [id, type, createdAt, ticketUrl, ticketId]
+      description: Поддержка ответила на обращение.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [techSupportAnswer]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        ticketUrl:
+          $ref: "#/components/schemas/LinkUrl"
+        ticketId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор обращения в поддержку.
+
+    UserDocumentReadyNotification:
+      type: object
+      required: [id, type, createdAt, documentName, documentStatus, documentComment]
+      description: Документ пользователя обработан.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [userDocumentReady]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        documentName:
+          $ref: "#/components/schemas/Title"
+        documentStatus:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: |
+            Статус документа. Список значений может расширяться.
+        documentComment:
+          type: string
+          maxLength: 5000
+          description: Комментарий к документу. Может быть пустой строкой.
+
+    LoyaltyNotification:
+      type: object
+      required: [authorAvatar, authorName, authorId, createdAt, id, message, title, type]
+      description: Сообщение автора в рамках программы лояльности.
+      properties:
+        authorAvatar:
+          $ref: "#/components/schemas/ImageUrl"
+        authorName:
+          $ref: "#/components/schemas/DisplayName"
+        authorId:
+          $ref: "#/components/schemas/AccountId"
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        message:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Текст сообщения.
+        title:
+          $ref: "#/components/schemas/Title"
+        type:
+          type: string
+          enum: [loyalty]
+
+    AddBookToSelectionNotification:
+      type: object
+      required: [id, type, createdAt, bookName, bookSlug, coverUrl, selectionSlug, selectionName]
+      description: Книгу добавили в подборку.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [addBookToSelection]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        coverUrl:
+          $ref: "#/components/schemas/ImageUrl"
+        selectionSlug:
+          $ref: "#/components/schemas/Slug"
+        selectionName:
+          $ref: "#/components/schemas/Title"
+
+    BalanceOutputNotification:
+      type: object
+      required: [id, type, createdAt, sum, balance, invoiceId, periodStart, periodEnd]
+      description: Выплата с баланса за период.
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        type:
+          type: string
+          enum: [balanceOutput]
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        sum:
+          $ref: "#/components/schemas/RubAmount"
+        balance:
+          $ref: "#/components/schemas/RubAmount"
+        invoiceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор счёта выплаты.
+        periodStart:
+          type: string
+          format: date
+          description: Первый день периода выплаты.
+        periodEnd:
+          type: string
+          format: date
+          description: Последний день периода выплаты.
+
+    DonateBookAccrualNotification:
+      type: object
+      required: [anonymous, bookName, bookSlug, createdAt, id, invoiceId, message, senderId, senderName, sum, type]
+      description: Пользователь получил донат за книгу.
+      properties:
+        anonymous:
+          type: boolean
+          description: "`true`, если отправитель скрыл своё имя."
+        bookName:
+          $ref: "#/components/schemas/Title"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        invoiceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор счёта доната.
+        message:
+          type: string
+          nullable: true
+          maxLength: 5000
+          description: Сообщение отправителя. `null`, если сообщения нет.
+        senderId:
+          $ref: "#/components/schemas/AccountId"
+        senderName:
+          $ref: "#/components/schemas/DisplayName"
+        sum:
+          $ref: "#/components/schemas/RubAmount"
+        type:
+          type: string
+          enum: [donateBookAccrual]
+
+    DonateBookDebitNotification:
+      type: object
+      required: [createdAt, id, invoiceId, message, receiverId, receiverName, sum, type]
+      description: Пользователь отправил донат.
+      properties:
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        invoiceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор счёта доната.
+        message:
+          type: string
+          nullable: true
+          maxLength: 5000
+          description: Сообщение к донату. `null`, если сообщения нет.
+        receiverId:
+          $ref: "#/components/schemas/AccountId"
+        receiverName:
+          $ref: "#/components/schemas/DisplayName"
+        sum:
+          $ref: "#/components/schemas/RubAmount"
+        type:
+          type: string
+          enum: [donateBookDebit]
+
+    PurchaseNotification:
+      type: object
+      required: [balance, createdAt, entity, entityName, entitySlug, entityUrl, id, invoiceId, price, type]
+      description: Пользователь оплатил книгу или заказ.
+      properties:
+        balance:
+          $ref: "#/components/schemas/RubAmount"
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        entity:
+          $ref: "#/components/schemas/NotificationEntity"
+        entityName:
+          $ref: "#/components/schemas/Title"
+        entitySlug:
+          $ref: "#/components/schemas/Slug"
+        entityUrl:
+          $ref: "#/components/schemas/LinkUrl"
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        invoiceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор счёта покупки.
+        price:
+          $ref: "#/components/schemas/RubAmount"
+        type:
+          type: string
+          enum: [purchase]
+
+    PurchaseRefundNotification:
+      type: object
+      required: [balance, createdAt, description, id, invoiceId, invoiceToRefundId, price, type]
+      description: Деньги за покупку возвращены пользователю.
+      properties:
+        balance:
+          $ref: "#/components/schemas/RubAmount"
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        description:
+          type: string
+          nullable: true
+          maxLength: 5000
+          description: Причина возврата. `null`, если не указана.
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        invoiceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор счёта возврата.
+        invoiceToRefundId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор исходного счёта, по которому сделан возврат.
+        price:
+          $ref: "#/components/schemas/RubAmount"
+        type:
+          type: string
+          enum: [purchaseRefund]
+
+    ReferralDeductionNotification:
+      type: object
+      required: [balance, createdAt, entity, entityName, entitySlug, entityUrl, id, invoiceId, price, referralGender, referralName, referralId, type]
+      description: Произведено реферальное удержание.
+      properties:
+        balance:
+          $ref: "#/components/schemas/RubAmount"
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        entity:
+          $ref: "#/components/schemas/NotificationEntity"
+        entityName:
+          $ref: "#/components/schemas/Title"
+        entitySlug:
+          $ref: "#/components/schemas/Slug"
+        entityUrl:
+          $ref: "#/components/schemas/LinkUrl"
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        invoiceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор счёта удержания.
+        price:
+          $ref: "#/components/schemas/RubAmount"
+        referralGender:
+          $ref: "#/components/schemas/GenderCode"
+        referralName:
+          type: string
+          nullable: true
+          maxLength: 120
+          description: Имя реферала. `null`, если не указано.
+        referralId:
+          $ref: "#/components/schemas/AccountId"
+        type:
+          type: string
+          enum: [referralDeduction]
+
+    RefillNotification:
+      type: object
+      required: [balance, createdAt, id, invoiceId, sum, type]
+      description: Пользователь пополнил баланс.
+      properties:
+        balance:
+          $ref: "#/components/schemas/RubAmount"
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        invoiceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор счёта пополнения.
+        sum:
+          $ref: "#/components/schemas/RubAmount"
+        type:
+          type: string
+          enum: [refill]
+
+    SaleNotification:
+      type: object
+      required: [balance, createdAt, entity, entitySlug, entityName, entityUrl, gift, id, invoiceId, message, price, purchaserGender, purchaserId, purchaserName, referral, type]
+      description: У пользователя совершена покупка.
+      properties:
+        balance:
+          $ref: "#/components/schemas/RubAmount"
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        entity:
+          $ref: "#/components/schemas/NotificationEntity"
+        entitySlug:
+          $ref: "#/components/schemas/Slug"
+        entityName:
+          $ref: "#/components/schemas/Title"
+        entityUrl:
+          $ref: "#/components/schemas/LinkUrl"
+        gift:
+          type: string
+          nullable: true
+          maxLength: 16
+          pattern: "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          description: |
+            Сумма подарка в рублях. `null`, если покупка сделана не в подарок.
+            Может быть `"0"`.
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        invoiceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор счёта продажи.
+        message:
+          type: string
+          nullable: true
+          maxLength: 5000
+          description: Сообщение покупателя. `null`, если сообщения нет.
+        price:
+          $ref: "#/components/schemas/RubAmount"
+        purchaserGender:
+          $ref: "#/components/schemas/GenderCode"
+        purchaserId:
+          $ref: "#/components/schemas/AccountId"
+        purchaserName:
+          $ref: "#/components/schemas/DisplayName"
+        referral:
+          type: boolean
+          description: "`true`, если продажа совершена через реферальную программу."
+        type:
+          type: string
+          enum: [sale]
+
+    SalePartnerNotification:
+      type: object
+      required: [balance, bookName, bookSlug, createdAt, id, invoiceId, price, type]
+      description: Пользователь получил партнёрскую выплату за книгу.
+      properties:
+        balance:
+          $ref: "#/components/schemas/RubAmount"
+        bookName:
+          $ref: "#/components/schemas/Title"
+        bookSlug:
+          $ref: "#/components/schemas/Slug"
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        invoiceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор счёта платежа.
+        price:
+          $ref: "#/components/schemas/RubAmount"
+        type:
+          type: string
+          enum: [salePartner]
+
+    SaleRefundNotification:
+      type: object
+      required: [balance, createdAt, description, id, invoiceId, invoiceToRefundId, price, type]
+      description: Возврат по продаже (уведомление для продавца).
+      properties:
+        balance:
+          $ref: "#/components/schemas/RubAmount"
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        description:
+          type: string
+          nullable: true
+          maxLength: 5000
+          description: Причина возврата. `null`, если не указана.
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        invoiceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор счёта возврата.
+        invoiceToRefundId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор исходного счёта, по которому сделан возврат.
+        price:
+          $ref: "#/components/schemas/RubAmount"
+        type:
+          type: string
+          enum: [saleRefund]
+
+    BorderSalesNotification:
+      type: object
+      required: [count, balance, createdAt, id, invoiceId, price, entity, paymentCode, type]
+      description: Начислена выплата за зарубежные продажи.
+      properties:
+        count:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 1000000
+          description: Число продаж, вошедших в выплату.
+        balance:
+          $ref: "#/components/schemas/RubAmount"
+        createdAt:
+          $ref: "#/components/schemas/NotificationTime"
+        id:
+          $ref: "#/components/schemas/NotificationId"
+        invoiceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор счёта платежа.
+        price:
+          $ref: "#/components/schemas/RubAmount"
+        entity:
+          type: string
+          enum: [borderSales]
+        paymentCode:
+          type: string
+          nullable: true
+          maxLength: 64
+          description: Код платежа. `null`, если его нет.
+        type:
+          type: string
+          enum: [borderSales]
+
+    TopicSummary:
+      type: object
+      required: [topicId, displayName, bookCount, imageUrl]
+      description: |
+        Карточка темы. `bookCount` и `imageUrl` присутствуют всегда.
+      properties:
+        topicId:
+          $ref: "#/components/schemas/Id"
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        bookCount:
+          $ref: "#/components/schemas/BookCount"
+        imageUrl:
+          $ref: "#/components/schemas/ImageUrl"
+
+    BookCount:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 1000000
+      description: |
+        Число книг в группе, доступных текущему пользователю.
+    BookCardSummary:
+      type: object
+      required: [bookId, title, coverImageUrl, previewCoverImageUrl, authors]
+      description: |
+        Карточка книги. `previewCoverImageUrl` — небольшая обложка
+        для этой карточки. `coverImageUrl` — полная обложка той же книги.
+      properties:
+        bookId:
+          $ref: "#/components/schemas/Id"
+        title:
+          $ref: "#/components/schemas/Title"
+        coverImageUrl:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrl"
+          description: Полная обложка книги.
+        previewCoverImageUrl:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrl"
+          description: |
+            Небольшая обложка для карточки книги. Карточка показывает её
+            в рамке не больше 200×300 логических пикселей. Файл имеет
+            размер 600×900 пикселей — трёхкратный размер этой рамки.
+        authors:
+          type: array
+          minItems: 1
+          maxItems: 10
+          description: Авторы книги в порядке их показа на карточке.
+          items:
+            $ref: "#/components/schemas/AuthorSnapshot"
+        textEdition:
+          $ref: "#/components/schemas/TextEdition"
+        audioEdition:
+          $ref: "#/components/schemas/AudioEdition"
+
+    Book:
+      type: object
+      required:
+        - bookId
+        - title
+        - slug
+        - coverImageUrl
+        - authors
+        - annotation
+        - minimumAgeYears
+        - maximumAgeYears
+        - tags
+        - viewCount
+        - commentCount
+        - textUpdateCount
+      properties:
+        bookId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: |
+            Идентификатор книги. Совпадает с `bookId` в карточках,
+            истории чтения и уведомлениях.
+        title:
+          $ref: "#/components/schemas/Title"
+        slug:
+          $ref: "#/components/schemas/Slug"
+        coverImageUrl:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrl"
+          description: Обложка книги.
+        authors:
+          type: array
+          minItems: 1
+          maxItems: 10
+          description: Авторы книги в порядке их показа.
+          items:
+            $ref: "#/components/schemas/AuthorSnapshot"
+        annotation:
+          type: string
+          minLength: 1
+          maxLength: 8000
+          description: Аннотация книги.
+        minimumAgeYears:
+          $ref: "#/components/schemas/AgeYears"
+        maximumAgeYears:
+          $ref: "#/components/schemas/AgeYears"
+        tags:
+          type: array
+          maxItems: 20
+          description: |
+            Теги книги в порядке их показа. `tagId` совпадает
+            с `ListTags` и `ListPopularTags`. Пустой список означает,
+            что у книги нет тегов.
+          items:
+            $ref: "#/components/schemas/Tag"
+        cycle:
+          $ref: "#/components/schemas/CycleSnapshot"
+        viewCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 1000000000
+          description: |
+            Число просмотров книги. `0` означает, что просмотров ещё не было.
+        commentCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000000
+          description: |
+            Число комментариев к книге. `0` означает, что комментариев нет.
+        textUpdateCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100000
+          description: |
+            Число обновлений текста книги. `0` означает, что текст
+            ещё не обновлялся.
+        textEdition:
+          $ref: "#/components/schemas/TextEdition"
+        audioEdition:
+          $ref: "#/components/schemas/AudioEdition"
+
+    CycleSnapshot:
+      type: object
+      required: [cycleId, title, position]
+      description: |
+        Копия данных цикла, в который входит книга, чтобы экран книги
+        показал его без дополнительного запроса. `cycleId` совпадает
+        с `cycleId` в `GetCyclesHomeList`. Актуальное название хранится
+        у самого цикла.
+      properties:
+        cycleId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: Идентификатор цикла.
+        title:
+          $ref: "#/components/schemas/Title"
+        position:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 500
+          description: Номер этой книги в цикле, начиная с 1.
+
+    CycleSummary:
+      type: object
+      required: [cycleId, title, coverImageUrl, previewCoverImageUrl, minimumAgeYears, maximumAgeYears, topics, bookCount]
+      description: |
+        Карточка цикла. `previewCoverImageUrl` — небольшая обложка
+        для этой карточки. `coverImageUrl` — полная обложка того же цикла.
+      properties:
+        cycleId:
+          $ref: "#/components/schemas/Id"
+        title:
+          $ref: "#/components/schemas/Title"
+        coverImageUrl:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrl"
+          description: Полная обложка цикла.
+        previewCoverImageUrl:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrl"
+          description: |
+            Небольшая обложка для карточки цикла. Карточка показывает её
+            в рамке не больше 200×300 логических пикселей. Файл имеет
+            размер 600×900 пикселей — трёхкратный размер этой рамки.
+        minimumAgeYears:
+          $ref: "#/components/schemas/AgeYears"
+        maximumAgeYears:
+          $ref: "#/components/schemas/AgeYears"
+        topics:
+          type: array
+          maxItems: 10
+          description: |
+            Темы цикла в порядке их показа. `topicId` совпадает
+            с `ListTopics`. Пустой список означает, что у цикла нет тем.
+          items:
+            $ref: "#/components/schemas/TopicSnapshot"
+        cycleAuthor:
+          allOf:
+            - $ref: "#/components/schemas/AuthorSnapshot"
+          description: |
+            Автор цикла. Отсутствует, если у цикла нет автора.
+        bookCount:
+          $ref: "#/components/schemas/BookCount"
+
+    AgeYears:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 18
+      description: |
+        Граница возрастного диапазона в годах (включительно).
+        `maximumAgeYears` не меньше `minimumAgeYears`.
+    ReadingProgressSummary:
+      oneOf:
+        - $ref: "#/components/schemas/TextReadingProgressSummary"
+        - $ref: "#/components/schemas/AudioReadingProgressSummary"
+      discriminator:
+        propertyName: format
+        mapping:
+          text: "#/components/schemas/TextReadingProgressSummary"
+          audio: "#/components/schemas/AudioReadingProgressSummary"
+      description: |
+        Книга из истории чтения текущего пользователя и позиция, на которой
+        он остановился. Набор полей зависит от `format`.
+
+    TextReadingProgressSummary:
+      type: object
+      required: [bookId, title, coverImageUrl, previewCoverImageUrl, format, displayCurrentPage, displayPageCount, progressPercent, lastReadAt]
+      description: |
+        Текстовая книга из истории чтения и страница, на которой
+        пользователь остановился. `previewCoverImageUrl` — небольшая
+        обложка для этой карточки. `coverImageUrl` — полная обложка
+        той же книги.
+      properties:
+        bookId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: Книга, к которой относится прогресс.
+        title:
+          $ref: "#/components/schemas/Title"
+        coverImageUrl:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrl"
+          description: Полная обложка книги.
+        previewCoverImageUrl:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrl"
+          description: |
+            Небольшая обложка для карточки в истории чтения. Карточка
+            показывает её в рамке не больше 200×300 логических пикселей.
+            Файл имеет размер 600×900 пикселей — трёхкратный размер
+            этой рамки.
+        format:
+          type: string
+          enum: [text]
+        displayCurrentPage:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 10000
+          description: Текущая страница, которую клиент показывает на карточке.
+        displayPageCount:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 10000
+          description: Число страниц в книге, которое клиент показывает на карточке.
+        progressPercent:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: |
+            Доля книги, которую пользователь уже прочитал, в целых
+            процентах. Клиент показывает значение со знаком процента:
+            `50` отображается как «50%». `0` — книга только начата.
+          example: 50
+        lastReadAt:
+          type: string
+          format: date-time
+          description: |
+            Время, когда пользователь последний раз читал книгу (UTC).
+            История чтения отсортирована по этому полю по убыванию.
+
+    AudioReadingProgressSummary:
+      type: object
+      required: [bookId, title, coverImageUrl, previewCoverImageUrl, format, positionSeconds, durationSeconds, progressPercent, lastReadAt]
+      description: |
+        Аудиокнига из истории чтения и позиция воспроизведения, на которой
+        пользователь остановился. `previewCoverImageUrl` — небольшая
+        обложка для этой карточки. `coverImageUrl` — полная обложка
+        той же книги.
+      properties:
+        bookId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: Книга, к которой относится прогресс.
+        title:
+          $ref: "#/components/schemas/Title"
+        coverImageUrl:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrl"
+          description: Полная обложка книги.
+        previewCoverImageUrl:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrl"
+          description: |
+            Небольшая обложка для карточки в истории чтения. Карточка
+            показывает её в рамке не больше 200×300 логических пикселей.
+            Файл имеет размер 600×900 пикселей — трёхкратный размер
+            этой рамки.
+        format:
+          type: string
+          enum: [audio]
+        positionSeconds:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 200000
+          description: Позиция воспроизведения в секундах.
+        durationSeconds:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 200000
+          description: Длительность записи в секундах.
+        progressPercent:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: |
+            Доля записи, которую пользователь уже прослушал, в целых
+            процентах. Клиент показывает значение со знаком процента:
+            `35` отображается как «35%». `0` — запись только начата.
+          example: 35
+        lastReadAt:
+          type: string
+          format: date-time
+          description: |
+            Время, когда пользователь последний раз слушал книгу (UTC).
+            История чтения отсортирована по этому полю по убыванию.
+
+    Tag:
+      type: object
+      required: [tagId, displayName]
+      properties:
+        tagId:
+          $ref: "#/components/schemas/Id"
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+
+    Banner:
+      type: object
+      required: [bannerId, displayName, imageUrl]
+      description: |
+        Баннер. `displayName` — подпись на изображении баннера.
+        `linkUrl` отсутствует, если у баннера нет ссылки.
+      properties:
+        bannerId:
+          $ref: "#/components/schemas/Id"
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        imageUrl:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrl"
+          description: |
+            Изображение баннера. Баннер показывает его в рамке не больше
+            312×214 логических пикселей. Файл имеет размер 936×642
+            пикселей — трёхкратный размер этой рамки.
+        linkUrl:
+          allOf:
+            - $ref: "#/components/schemas/LinkUrl"
+          description: |
+            Ссылка баннера: абсолютный HTTPS URL или путь страницы
+            сайта. Может содержать query-строку, например
+            `/books?tag=приключения`.
+
+    ListPopularTagsResponse:
+      type: object
+      required: [currentPage, items, total, perPage]
+      description: |
+        Страница популярных тегов для главного экрана.
+      properties:
+        currentPage:
+          $ref: "#/components/schemas/PaginationPage"
+        items:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/Tag"
+        total:
+          $ref: "#/components/schemas/PaginationTotal"
+        perPage:
+          $ref: "#/components/schemas/PaginationPerPage"
+
+    ListTagsResponse:
+      type: object
+      required: [currentPage, items, total, perPage]
+      description: |
+        Страница тегов в порядке возрастания `tagId`.
+      properties:
+        currentPage:
+          $ref: "#/components/schemas/PaginationPage"
+        items:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/Tag"
+        total:
+          $ref: "#/components/schemas/PaginationTotal"
+        perPage:
+          $ref: "#/components/schemas/PaginationPerPage"
+
+    ListReadingProgressResponse:
+      type: object
+      required: [currentPage, items, total, perPage]
+      description: |
+        История чтения текущего пользователя, от последней
+        прочитанной или прослушанной книги к более ранним.
+      properties:
+        currentPage:
+          $ref: "#/components/schemas/PaginationPage"
+        items:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/ReadingProgressSummary"
+        total:
+          $ref: "#/components/schemas/PaginationTotal"
+        perPage:
+          $ref: "#/components/schemas/PaginationPerPage"
+
+    GetSliderResponse:
+      type: object
+      required: [currentPage, items, total, perPage]
+      description: |
+        Страница карусели книг. Формат одинаков для `topFree`, `recommended`
+        и `topNew`.
+      properties:
+        currentPage:
+          $ref: "#/components/schemas/PaginationPage"
+        items:
+          type: array
+          maxItems: 25
+          description: Карточки книг в порядке их показа в карусели.
+          items:
+            $ref: "#/components/schemas/BookCardSummary"
+        total:
+          $ref: "#/components/schemas/PaginationTotal"
+        perPage:
+          $ref: "#/components/schemas/PaginationPerPage"
+
+    ListTopicsResponse:
+      type: object
+      required: [currentPage, items, total, perPage]
+      description: |
+        Страница карточек тем для главного экрана.
+      properties:
+        currentPage:
+          $ref: "#/components/schemas/PaginationPage"
+        items:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/TopicSummary"
+        total:
+          $ref: "#/components/schemas/PaginationTotal"
+        perPage:
+          $ref: "#/components/schemas/PaginationPerPage"
+
+    GetCyclesHomeListResponse:
+      type: object
+      required: [currentPage, items, total, perPage]
+      description: |
+        Страница карточек циклов для главного экрана.
+      properties:
+        currentPage:
+          $ref: "#/components/schemas/PaginationPage"
+        items:
+          type: array
+          maxItems: 25
+          description: Карточки циклов в порядке их показа.
+          items:
+            $ref: "#/components/schemas/CycleSummary"
+        total:
+          $ref: "#/components/schemas/PaginationTotal"
+        perPage:
+          $ref: "#/components/schemas/PaginationPerPage"
+
+    ListBannersResponse:
+      type: object
+      required: [currentPage, items, total, perPage]
+      description: |
+        Страница баннеров одного типа.
+      properties:
+        currentPage:
+          $ref: "#/components/schemas/PaginationPage"
+        items:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/Banner"
+        total:
+          $ref: "#/components/schemas/PaginationTotal"
+        perPage:
+          $ref: "#/components/schemas/PaginationPerPage"
